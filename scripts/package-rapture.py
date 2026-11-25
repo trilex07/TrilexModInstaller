@@ -2,7 +2,7 @@
 
 Reads the built RaptureVR checkout (dinput8.dll, openxr_loader.dll, the VR profile, panel art), stages the files under
 runtime/, packs them with the installer's own `pack` tool (same consumer extractor audit), and writes an UNSIGNED
-catalog with the Rapture game added. It never signs, uploads or touches a game folder.
+catalog with the Rapture game added (or, when the base catalog already has it, with its module replaced). It never signs, uploads or touches a game folder.
 
     python scripts/package-rapture.py --mod D:/projekty/rapturevr --tag 20261121
 
@@ -98,9 +98,14 @@ def main():
     cat = json.loads(base64.b64decode(envelope['payload']))
     print('base catalog', cat['version'], base)
     v = [int(x) for x in cat['version'].split('.')]; v[-1] += 1; cat['version'] = '.'.join(map(str, v))
-    assert all(g['id'] != 'rapture' for g in cat['games']), 'catalog already has Rapture'
-    cat['games'].append({'id': 'rapture', 'name': "Everybody's Gone to the Rapture VR", 'state': 'preview', 'adapter': 'RaptureGameAdapter',
-                         'steamAppId': '417880', 'executable': 'Bin64/Rapture_Release.exe', 'exeSha256': [EXE_SHA], 'modules': [packed]})
+    entry = {'id': 'rapture', 'name': "Everybody's Gone to the Rapture VR", 'state': 'preview', 'adapter': 'RaptureGameAdapter',
+                         'steamAppId': '417880', 'executable': 'Bin64/Rapture_Release.exe', 'exeSha256': [EXE_SHA], 'modules': [packed]}
+    existing = [g for g in cat['games'] if g['id'] == 'rapture']
+    if existing:   # refresh: only the module list changes, every other field of the published game entry stays
+        assert len(existing) == 1 and existing[0]['state'] == 'preview' and 'buildProfiles' not in existing[0]
+        assert {k: v for k, v in existing[0].items() if k != 'modules'} == {k: v for k, v in entry.items() if k != 'modules'}
+        existing[0]['modules'] = [packed]
+    else: cat['games'].append(entry)
     (out / 'catalog.unsigned.json').write_text(json.dumps(cat, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({'package': str(zip_path), 'archiveSha256': packed['archiveSha256'], 'downloadBytes': packed['downloadBytes'],
                       'files': len(files), 'catalogVersion': cat['version'], 'gameState': 'preview', 'signed': False}, indent=1))

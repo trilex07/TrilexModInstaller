@@ -57,3 +57,21 @@ VR panel. Same 22 files and targets as the 2026-11-23 preview; only `Bin64/dinpu
   `catalog-1.1.24.signed.json`, or automatically once an app with the versioned lookup is what users run.
   No refreshed installer bundle ZIP was built in this round (the published bundles still carry `rapture-vr-core-20261123`).
 - Not done: an install of Rapture through the installer UI on the real Steam copy; headset check by the tester.
+
+## Refreshed installer bundle (built 2026-11-26, **not uploaded**)
+
+So that a plain download gives users this build without importing a catalog, a refreshed 1.1.5 bundle was assembled the
+way the Borderlands 3 Left-Eye round did it (`scripts/assemble-rapture-bundle-20261125.py`, same installer version, same exe):
+
+- Base: published `Trilex-Mod-Installer-1.1.5-Borderlands3-Left-Eye-win-x64.zip` `A268DB20…CE0310` (newest bundle, catalog 1.1.20).
+- Changed: `catalog.signed.json` → published 1.1.24; `packages/rapture/vr-core.zip` → `rapture-vr-core-20261125.zip`;
+  Wonderlands Steam and Epic packages → the published wheel archives (`DF6F6352…`, `3E4BC2B2…`, downloaded from the
+  release and hash-checked against the catalog; the old `B7C9142C…` and `8B32735C…` archives removed);
+  `README.md` / `RELEASE-NOTES.md` get a Rapture note on top; `SHA256SUMS.txt` rebuilt.
+  The other 122 files, including `TrilexModInstaller.exe` and both Borderlands 3 packages, are byte-identical to the base.
+- `artifacts/rapture-20261125/Trilex-Mod-Installer-1.1.5-Rapture-20261125-win-x64.zip`, 358 715 446 bytes… see
+  `SHA256SUMS-Rapture-Bundle-20261125.txt`: `C52DB6BA4B7A2B77E2859F3004DA8734B1FE205FDB97D0AF3AB0F98EAB9370AD`.
+- Portable smoke PASS: extracted bundle exe, fresh `TRILEX_HOME`, no installed .NET runtime, `--render-smoke` 8/8 rows;
+  the screenshot shows 1.1.5, "Publisher signature verified · catalog 1.1.24" and the Rapture tile.
+- Not done: upload to the release and a release-body note (needs the owner's go-ahead); a real install of Rapture
+  through this bundle on the Steam copy.

@@ -58,7 +58,7 @@ VR panel. Same 22 files and targets as the 2026-11-23 preview; only `Bin64/dinpu
   No refreshed installer bundle ZIP was built in this round (the published bundles still carry `rapture-vr-core-20261123`).
 - Not done: an install of Rapture through the installer UI on the real Steam copy; headset check by the tester.
 
-## Refreshed installer bundle (built 2026-11-26, **not uploaded**)
+## Refreshed installer bundle (built 2026-11-26, uploaded 2026-11-27)
 
 So that a plain download gives users this build without importing a catalog, a refreshed 1.1.5 bundle was assembled the
 way the Borderlands 3 Left-Eye round did it (`scripts/assemble-rapture-bundle-20261125.py`, same installer version, same exe):
@@ -75,3 +75,12 @@ way the Borderlands 3 Left-Eye round did it (`scripts/assemble-rapture-bundle-20
   the screenshot shows 1.1.5, "Publisher signature verified · catalog 1.1.24" and the Rapture tile.
 - Not done: upload to the release and a release-body note (needs the owner's go-ahead); a real install of Rapture
   through this bundle on the Steam copy.
+
+### Upload result (2026-11-27, owner's go-ahead in chat)
+
+- Release re-read before upload: newest catalog still 1.1.24, no asset of that name present.
+- Added `Trilex-Mod-Installer-1.1.5-Rapture-20261125-win-x64.zip` and `SHA256SUMS-Rapture-Bundle-20261125.txt`; nothing replaced.
+- Release body: a Rapture section with the download link prepended; the previous body follows unchanged
+  (`artifacts/rapture-20261125/release-body-before.md` / `release-body-published.md`).
+- Anonymous download back: bundle SHA-256 `C52DB6BA…9370AD`, checksum file identical; `releases/latest` = `installer-1.1.5`.
+- Still not done: a real install of Rapture through this bundle on the Steam copy; headset check.

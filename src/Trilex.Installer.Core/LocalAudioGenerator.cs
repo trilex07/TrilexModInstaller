@@ -21,13 +21,14 @@ public static class LocalAudioTools
     public static string Resolve()
     {
         // Explicit offline lab/import override still cannot execute an arbitrary binary.
-        var file=Environment.GetEnvironmentVariable("TRILEX_AUDIO_CODEC")??Paths.Safe(Cache,"ffmpeg.exe");
+        var bundled=Paths.Safe(AppContext.BaseDirectory,"tools/audio/ffmpeg.exe");
+        var file=File.Exists(bundled)?bundled:Environment.GetEnvironmentVariable("TRILEX_AUDIO_CODEC")??Paths.Safe(Cache,"ffmpeg.exe");
         if(!File.Exists(file))throw new FileNotFoundException("Pinned optional audio codec is not cached; prepare audio tools before installation");
         VerifyEncoder(file);return Path.GetFullPath(file);
     }
     public static async Task EnsureAsync(HttpClient http,bool offline,IProgress<ProgressInfo>? progress,CancellationToken ct)
     {
-        if(Environment.GetEnvironmentVariable("TRILEX_AUDIO_CODEC") is not null){Resolve();return;}
+        if(File.Exists(Paths.Safe(AppContext.BaseDirectory,"tools/audio/ffmpeg.exe")) || Environment.GetEnvironmentVariable("TRILEX_AUDIO_CODEC") is not null){Resolve();return;}
         var exe=Paths.Safe(Cache,"ffmpeg.exe");
         if(File.Exists(exe)){VerifyEncoder(exe);return;}
         if(offline)throw new FileNotFoundException("Local audio requires the pinned FFmpeg 9.0.2 offline tool cache");

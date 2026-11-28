@@ -21,7 +21,7 @@ public sealed class ModuleViewModel(ModuleManifest manifest,Localization l) : IN
     public string Badge=>manifest.State!="stable"?l["Unavailable"]:manifest.Required?l["Required"]:l["Ready"];
     public string Detail=>manifest.State=="stable"?$"v{manifest.Version} · {manifest.DownloadBytes/1048576.0:F1} MB · {string.Join(", ",manifest.Dependencies)}":manifest.ReasonFor(l.Language);
 }
-public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
+public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDisposable
 {
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Changed([CallerMemberName]string? name=null)=>PropertyChanged?.Invoke(this,new(name));
@@ -32,7 +32,8 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
     private readonly HttpClient http=CatalogService.CreateHttpClient();
     private readonly CatalogService catalogs;
     private readonly TransactionInstaller installer;
-    private IGameAdapter adapter=>gameId switch {"singularity"=>new SingularityGameAdapter(),"wonderlands"=>new WonderlandsGameAdapter(),"rapture"=>new RaptureGameAdapter(),Borderlands3Runtime.GameId=>new Borderlands3GameAdapter(),_=>new Darkness2GameAdapter()};
+    private static IGameAdapter? AdapterFor(string id) => id switch {"singularity"=>new SingularityGameAdapter(),"darkness2"=>new Darkness2GameAdapter(),"wonderlands"=>new WonderlandsGameAdapter(),"rapture"=>new RaptureGameAdapter(),Borderlands3Runtime.GameId=>new Borderlands3GameAdapter(),_=>null};
+    private IGameAdapter adapter=>AdapterFor(gameId)??throw new InvalidOperationException("Unsupported game: "+gameId);
     private Catalog catalog;
     private string gameId="singularity";
     private GameManifest Game=>catalog.Games.Single(x=>x.Id==gameId);
@@ -77,7 +78,7 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
     public string TextLanguage{get=>text;set{if(value is not("en"or"pl"))return;text=value;SyncLanguageModule("polish-text",value=="pl");Invalidate();Changed();SavePreferences();}}
     public string VoiceLanguage{get=>voice;set{if(value is not("en"or"pl"))return;voice=value;SyncLanguageModule("polish-dubbing",value=="pl");Invalidate();Changed();SavePreferences();}}
     public string GameRoot{get=>root;set{
-        if(!Paths.Same(root,value)&&!IsSingularity){
+        if(!portableKit&&!Paths.Same(root,value)&&!IsSingularity){
             try{hdTextures=!string.IsNullOrWhiteSpace(value)&&installer.Receipt(value)?.Choices.SelectedModules.Contains("hd-textures")==true;}
             catch(Exception e)when(e is IOException or ArgumentException or InvalidDataException or UnauthorizedAccessException or JsonException){hdTextures=false;}
             Changed(nameof(HdTextures));
@@ -99,7 +100,7 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
     public string LaunchLabel=>L["LaunchGame"];
     public Visibility ReviewVisibility=>showReview?Visibility.Visible:Visibility.Collapsed;
     public double Percent{get=>percent;private set{percent=value;Changed();}}
-    public InstallerViewModel()
+    public InstallerViewModel(bool portable=false)
     {
         Home=Environment.GetEnvironmentVariable("TRILEX_HOME")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Trilex","ModInstaller");
         Directory.CreateDirectory(Home);
@@ -108,22 +109,24 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
         catalogs=new(http,Resource("trusted-publisher.pem"));
         // Authenticated expired metadata may populate recovery UI; Review/Execute still refuse installation.
         catalog=catalogs.Verify(System.Text.Encoding.UTF8.GetBytes(Resource("bootstrap.json")),DateTimeOffset.MinValue);
-        if(File.Exists(Path.Combine(Home,"catalog.signed.json")))
+        catalogEnvelope=catalogs.LastVerifiedEnvelope!;
+        if(!portable && File.Exists(Path.Combine(Home,"catalog.signed.json")))
         {
-            try{var cached=catalogs.Verify(File.ReadAllBytes(Path.Combine(Home,"catalog.signed.json")));if(!Version.TryParse(catalog.Version,out var embeddedVersion)||!Version.TryParse(cached.Version,out var cachedVersion)||cachedVersion>=embeddedVersion)catalog=cached;}catch(Exception e)when(e is IOException or InvalidDataException or CryptographicException or JsonException){Log("Cached catalog refused: "+e.Message);}
+            try{var cached=catalogs.Verify(File.ReadAllBytes(Path.Combine(Home,"catalog.signed.json")));if(!Version.TryParse(catalog.Version,out var embeddedVersion)||!Version.TryParse(cached.Version,out var cachedVersion)||cachedVersion>=embeddedVersion){catalog=cached;catalogEnvelope=catalogs.LastVerifiedEnvelope!;}}catch(Exception e)when(e is IOException or InvalidDataException or CryptographicException or JsonException){Log("Cached catalog refused: "+e.Message);}
         }
         // A complete portable bundle carries its signed catalog beside the EXE.
         // Invalid sidecars fail visibly; never silently fall back to a different release.
-        var bundled=BundleSource.CatalogAt(AppContext.BaseDirectory,catalogs);
-        if(bundled is not null)catalog=bundled;
+        var bundled=portable ? catalogs.Verify(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"catalog.signed.json")),DateTimeOffset.MinValue) : BundleSource.CatalogAt(AppContext.BaseDirectory,catalogs);
+        if(bundled is not null){catalog=bundled;catalogEnvelope=catalogs.LastVerifiedEnvelope!;}
+        portableKit=portable;offline=portable;
         installer=new(Path.Combine(Home,"installations"),new WindowsProcessGuard());
-        if(File.Exists(Path.Combine(Home,"preferences.json")))
+        if(!portableKit && File.Exists(Path.Combine(Home,"preferences.json")))
         {
             try{var saved=Json.Read<Dictionary<string,string>>(Path.Combine(Home,"preferences.json"));ui=saved.GetValueOrDefault("ui","en");text=saved.GetValueOrDefault("text","en");voice=saved.GetValueOrDefault("voice","en");}catch(Exception e)when(e is IOException or JsonException){Log(e.Message);}
         }
         L.Set(ui);RefreshModules();Activity=catalog.ExpiresUtc<=DateTimeOffset.UtcNow?"Catalog expired. Update catalog before installation; recovery remains available.":L["Initial"];TrustStatus=L["Trust"]+" · catalog "+catalog.Version;
     }
-    private void SavePreferences(){if(string.IsNullOrEmpty(Home))return;Json.Write(Path.Combine(Home,"preferences.json"),new Dictionary<string,string>{{"ui",ui},{"text",text},{"voice",voice}});}
+    private void SavePreferences(){if(portableKit||string.IsNullOrEmpty(Home))return;Json.Write(Path.Combine(Home,"preferences.json"),new Dictionary<string,string>{{"ui",ui},{"text",text},{"voice",voice}});}
     public void SelectAcceptedPreset()
     {
         if(!Modules.Any(m=>m.Manifest.Id=="portable-settings"&&m.Manifest.State=="stable"))throw new InvalidOperationException("The complete V7 catalog is not loaded");
@@ -140,11 +143,12 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
         {
             var vm=new ModuleViewModel(module,L);
             if(vm.Selectable)vm.Selected=module.Id switch{"polish-text"=>IsSingularity?text=="pl":selected.Contains(module.Id),"polish-dubbing"=>voice=="pl","darkness-menu" or "darkness-assets"=>!previousIds.Contains(module.Id)||selected.Contains(module.Id),_=>selected.Contains(module.Id)};
-            vm.PropertyChanged+=(s,e)=>{if(e.PropertyName==nameof(ModuleViewModel.Selected)){if(IsSingularity&&module.Id=="polish-text")TextLanguage=vm.Selected?"pl":"en";if(module.Id=="polish-dubbing")VoiceLanguage=vm.Selected?"pl":"en";}Invalidate();};
+            vm.PropertyChanged+=(s,e)=>{if(e.PropertyName==nameof(ModuleViewModel.Selected)){if(IsSingularity&&module.Id=="polish-text"){TextLanguage=vm.Selected?"pl":"en";if(!vm.Selected)VoiceLanguage="en";}if(module.Id=="polish-dubbing"){VoiceLanguage=vm.Selected?"pl":"en";if(vm.Selected && IsSingularity)TextLanguage="pl";}}Invalidate();};
             Modules.Add(vm);
         }
     }
-    private void Invalidate(){plan=null;showReview=false;Changed(nameof(CanInstall));Changed(nameof(ReviewVisibility));}
+    public string SelectionSummary => string.Join("\n", new[]{"Basic VR"}.Concat(Modules.Where(m=>m.Selectable && m.Selected).Select(m=>m.Name)).Concat(hdTextures && gameId=="darkness2" ? new[]{"HD textures"} : Array.Empty<string>()));
+    private void Invalidate(){Changed(nameof(SelectionSummary));plan=null;showReview=false;Changed(nameof(CanInstall));Changed(nameof(ReviewVisibility));}
     private void Log(string message)=>File.AppendAllText(Path.Combine(Home,"installer.log"),DateTimeOffset.Now.ToString("o")+" "+message.Replace(Home,"%INSTALLER_DATA%",StringComparison.OrdinalIgnoreCase).Replace(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"%USERPROFILE%",StringComparison.OrdinalIgnoreCase)+Environment.NewLine);
     public async Task Run(Func<CancellationToken,Task> action)
     {
@@ -189,8 +193,23 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
             Log("Kept newer verified catalog "+catalog.Version+" over online catalog "+latest.Version);
             return;
         }
-        catalog=latest;
+        catalog=latest;catalogEnvelope=catalogs.LastVerifiedEnvelope!;
         Paths.AtomicBytes(Path.Combine(Home,"catalog.signed.json"),catalogs.LastVerifiedEnvelope!);
+    }
+    internal async Task RefreshGuidedLibrary(CancellationToken ct)
+    {
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            await RefreshLatestCatalog(timeout.Token);
+            if(!catalog.Games.Any(g=>g.Id==gameId))gameId=catalog.Games.First().Id;
+            RefreshModules();
+        }
+        catch(Exception e) when(!ct.IsCancellationRequested && e is (HttpRequestException or IOException or InvalidDataException or CryptographicException or JsonException or InvalidOperationException or KeyNotFoundException or OperationCanceledException))
+        {
+            Log("Using local catalog: "+e.Message);
+        }
     }
     public async Task Startup(CancellationToken ct)
     {
@@ -218,7 +237,7 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
     {
         foreach(var game in catalog.Games)
         {
-            IGameAdapter? scan=game.Id switch{"singularity"=>new SingularityGameAdapter(),"darkness2"=>new Darkness2GameAdapter(),"wonderlands"=>new WonderlandsGameAdapter(),"rapture"=>new RaptureGameAdapter(),Borderlands3Runtime.GameId=>new Borderlands3GameAdapter(),_=>null};
+            var scan=AdapterFor(game.Id);
             if(scan is null||game.State=="coming_soon"){tiles[game.Id]=L["TileSoon"];continue;}
             var latest=CatalogGameVersion(game);string tile;
             try
@@ -288,16 +307,16 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
             ? locations.Where(x=>x.Compatible&&(x.Source=="Epic Games manifest")==requested.Value)
             : locations.Where(x=>x.Compatible);
         var best=preferred.FirstOrDefault()??locations.FirstOrDefault(x=>x.Compatible)??locations.FirstOrDefault();
-        if(best is null){DetectionStatus=L["NoGame"];return;}GameRoot=best.Root;location=best;DetectStoreVersion();DetectionStatus=L[best.Compatible?"Compatible":ExecutableCompatibility.CanTry(Game,best)?"UnverifiedBuild":"Wrong"];await AutoVerify(ct);
+        if(best is null){DetectionStatus=L["NoGame"];return;}GameRoot=best.Root;location=best;DetectStoreVersion();DetectionStatus=L[best.Compatible?"Compatible":ExecutableCompatibility.CanTry(Game,best)?"UnverifiedBuild":"Wrong"];if(!ManualExport)await AutoVerify(ct);
     }
     public async Task Validate(CancellationToken ct)
     {
-        location=await Task.Run(()=>adapter.Validate(root,Game),ct);DetectStoreVersion();DetectionStatus=L[location.Compatible?"Compatible":ExecutableCompatibility.CanTry(Game,location)?"UnverifiedBuild":"Wrong"]+(location.Compatible?"":" "+location.Detail);await AutoVerify(ct);
+        location=await Task.Run(()=>adapter.Validate(root,Game),ct);DetectStoreVersion();DetectionStatus=L[location.Compatible?"Compatible":ExecutableCompatibility.CanTry(Game,location)?"UnverifiedBuild":"Wrong"]+(location.Compatible?"":" "+location.Detail);if(!ManualExport)await AutoVerify(ct);
     }
     public async Task Review(CancellationToken ct)
     {
         Invalidate();
-        if(catalog.ExpiresUtc<=DateTimeOffset.UtcNow)throw new InvalidDataException("Catalog expired; fetch a current signed catalog");
+        if(!portableKit && catalog.ExpiresUtc<=DateTimeOffset.UtcNow)throw new InvalidDataException("Catalog expired; fetch a current signed catalog");
         await Validate(ct);
         ExecutableConsent? consent=null;
         if(location?.Compatible!=true&&location is not null&&ExecutableCompatibility.CanTry(Game,location))
@@ -384,7 +403,7 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
     }
     public async Task Execute(CancellationToken ct,bool repair=false)
     {
-        if(catalog.ExpiresUtc<=DateTimeOffset.UtcNow)throw new InvalidDataException("Catalog expired; review again");
+        if(!portableKit && catalog.ExpiresUtc<=DateTimeOffset.UtcNow)throw new InvalidDataException("Catalog expired; review again");
         if(ManualExport&&repair)throw new InvalidOperationException("Switch off manual export to repair a managed installation");
         if(plan is null)await Review(ct);var chosen=plan!;
         var progress=BeginInstallProgress(chosen.Version);
@@ -393,8 +412,8 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
         var downloader=new PackageDownloader(http,Path.Combine(Home,"cache"));var packages=new Dictionary<string,string>();
         foreach(var module in chosen.Modules.ToArray())
         {
-            try{packages[module.Id]=BundleSource.ArchiveAt(AppContext.BaseDirectory,module,chosen.GameId,Log)??await downloader.GetAsync(module,offline,progress,ct);}
-            catch(Exception e) when(chosen.GameId=="darkness2"&&!repair&&!module.Required&&
+            try{packages[module.Id]=BundleSource.ArchiveAt(AppContext.BaseDirectory,module,chosen.GameId,Log)??(portableKit ? throw new FileNotFoundException("The offline ZIP is incomplete: "+module.Id) : await downloader.GetAsync(module,offline,progress,ct));}
+            catch(Exception e) when(!portableKit&&chosen.GameId=="darkness2"&&!repair&&!module.Required&&
                 (e is FileNotFoundException or HttpRequestException)&&!chosen.Modules.Any(m=>m.Dependencies.Contains(module.Id)))
             {
                 if(!WarnDarkness(module.Label(ui)+"\n"+e.Message,L["SkipUnavailable"]))throw new OperationCanceledException(ct);
@@ -421,13 +440,14 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
         }
         if(chosen.GameId=="darkness2"&&HdTextures)
         {
-            if(offline)throw new IOException(L["TexturesOnline"]);
+            if(offline && !portableKit)throw new IOException(L["TexturesOnline"]);
             textureWork=Path.Combine(Home,"texture-work",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(textureWork);
             Activity=L["TexturesDownloading"];
             var pngZip=Path.Combine(textureWork,"source.zip");
             try
             {
-            await new DarknessTextureDownload(http).SaveAsync(pngZip,progress,ct);
+            if(portableKit){pngZip=Paths.Safe(AppContext.BaseDirectory,"tools/"+DarknessTextureDownload.FileName);await DarknessTextureDownload.ValidateArchiveAsync(pngZip,ct);}
+            else await new DarknessTextureDownload(http).SaveAsync(pngZip,progress,ct);
             Activity=L["TexturesConverting"];
             var prepared=await Task.Run(()=>DarknessTextureInstall.PrepareAsync(chosen.Root,installer,textureWork,pngZip,ct,progress),ct);
             chosen=chosen with {Modules=[..chosen.Modules,prepared.Module],
@@ -436,7 +456,7 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
             }
             catch(Exception e) when(e is IOException or InvalidDataException or HttpRequestException)
             {
-                if(repair||!WarnDarkness(e.Message,L["SkipHdTextures"]))throw;
+                if(portableKit||repair||!WarnDarkness(e.Message,L["SkipHdTextures"]))throw;
                 chosen=chosen with {Choices=chosen.Choices with {SelectedModules=chosen.Choices.SelectedModules.Where(id=>id!="hd-textures").ToList()}};
             }
         }
@@ -518,7 +538,7 @@ public sealed class InstallerViewModel : INotifyPropertyChanged, IDisposable
         if(!catalog.Games.Any(x=>x.Id==gameId)){gameId="singularity";GameRoot="";DetectionStatus="";Modules.Clear();Changed(nameof(SingularityOptions));Changed(nameof(DarknessOptions));Changed(nameof(LaunchLabel));}
         location=null;Changed(nameof(CanLaunch));RefreshModules();Invalidate();TrustStatus=L["Trust"]+" · "+catalog.Version;Activity=L["ReviewHint"];
     }
-    public void ImportCatalog(string path){catalog=catalogs.Verify(File.ReadAllBytes(path));Paths.AtomicBytes(Path.Combine(Home,"catalog.signed.json"),catalogs.LastVerifiedEnvelope!);if(!catalog.Games.Any(x=>x.Id==gameId)){gameId="singularity";GameRoot="";DetectionStatus="";Modules.Clear();Changed(nameof(SingularityOptions));Changed(nameof(DarknessOptions));Changed(nameof(LaunchLabel));}
+    public void ImportCatalog(string path){catalog=catalogs.Verify(File.ReadAllBytes(path));catalogEnvelope=catalogs.LastVerifiedEnvelope!;Paths.AtomicBytes(Path.Combine(Home,"catalog.signed.json"),catalogs.LastVerifiedEnvelope!);if(!catalog.Games.Any(x=>x.Id==gameId)){gameId="singularity";GameRoot="";DetectionStatus="";Modules.Clear();Changed(nameof(SingularityOptions));Changed(nameof(DarknessOptions));Changed(nameof(LaunchLabel));}
         location=null;Changed(nameof(CanLaunch));RefreshModules();Invalidate();TrustStatus=L["Trust"]+" · "+catalog.Version;Activity=L["ReviewHint"];}
     public void ImportPackages(IEnumerable<string> files)
     {

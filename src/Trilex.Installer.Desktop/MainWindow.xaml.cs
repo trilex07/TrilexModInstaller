@@ -6,9 +6,10 @@ namespace Trilex.Installer.Desktop;
 public partial class MainWindow : Window
 {
     private readonly InstallerViewModel vm=new();
-    public MainWindow()
+    public MainWindow(string? selectedGame=null)
     {
         InitializeComponent();DataContext=vm;
+        if(selectedGame!=null){vm.SelectGame(selectedGame);vm.UiLanguage="en";}
         Closing+=(s,e)=>{if(vm.Busy){vm.Cancel();e.Cancel=true;}else vm.Dispose();};
         Loaded+=async(s,e)=>await vm.Run(vm.Startup);
     }

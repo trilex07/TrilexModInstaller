@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Trilex.Installer.Core/Trilex.Installer.Core.csproj"/><Resource Include="Assets/*"/>
+    <EmbeddedResource Include="../../LICENSE;../../THIRD-PARTY-NOTICES.md" LogicalName="Trilex.Notices.%(Filename)%(Extension)"/>
     <EmbeddedResource Include="$(BootstrapCatalog)" LogicalName="Trilex.Installer.Desktop.bootstrap.json"/>
     <EmbeddedResource Include="../../catalog/trusted-publisher.pem" Link="trusted-publisher.pem"/>
     <EmbeddedResource Include="$(Psvr2ClientAssets)/psvr2_toolkit_capi_loader.dll" LogicalName="Trilex.Psvr2.psvr2_toolkit_capi_loader.dll"/>

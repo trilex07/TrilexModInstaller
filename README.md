@@ -4,6 +4,10 @@ Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**,
 
 **[Download the latest installer for Windows](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip)** · **[VR controls](docs/VR-CONTROLS.md)**
 
+## Guided installation
+
+Extract the whole ZIP and run `TrilexModInstaller.exe`. Choose a game, then select **Install mod** or **Download ZIP**. Use **Quick Install** for a fresh Basic VR setup, **Custom Install** to choose add-ons, or **Update mod** to keep the language and add-ons from an existing managed install. Some optional add-ons are downloaded when selected.
+
 ## The Darkness II VR update · November 28, 2026
 
 Installer **1.1.5**, signed catalog **1.1.33**, fixes the warehouse ladder dismount, weapon aiming, off-axis tentacle grabs, and fog and shadow alignment in the Villa.
@@ -14,9 +18,9 @@ These changes were verified in the OpenXR simulator. Physical controller vibrati
 
 The full bundle also includes the current Rapture VR preview and Borderlands 3 VR packages for Steam and Epic Games Store. [Release notes for all included updates](https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.5).
 
-[Download installer 1.1.5 with the Darkness II VR update](https://github.com/trilex07/TrilexModInstaller/releases/download/installer-1.1.5/Trilex-Mod-Installer-1.1.5-Darkness2-VR-20261128-win-x64.zip)
+[Download the guided installer with the Darkness II VR update](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip)
 
-Extract the whole ZIP and run `TrilexModInstaller.exe`. Select a game, choose its installed folder and options, then review and install. No Python or .NET installation is required. The executable is not Authenticode signed.
+No Python or .NET installation is required. The executable is not Authenticode signed.
 
 Controller guides: [Singularity VR](docs/VR-CONTROLS.md#singularity-vr) · [The Darkness II VR](docs/VR-CONTROLS.md#the-darkness-ii-vr) · [Tiny Tina’s Wonderlands VR](docs/VR-CONTROLS.md#tiny-tinas-wonderlands-vr).
 

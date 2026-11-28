@@ -11,3 +11,9 @@ The self-contained launcher rendered the five-game library and passed the guided
 - Signed catalog SHA-256 `84382D28B07EF068B78D7318BE54038AEBD33928DEC0540FE8670393F7EF3A87`
 
 [Download the full installer](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip)
+
+The portable bundle was published under its named release asset and the
+canonical latest download. A download through the canonical GitHub URL
+matched the bundle and launcher hashes above. The public README points
+to that download, and the previous bundle remains available by its
+versioned name.

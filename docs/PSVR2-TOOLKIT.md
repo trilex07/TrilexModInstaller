@@ -15,13 +15,13 @@ Pinned upstream packages:
 
 | Package | Version | SHA256 |
 | --- | --- | --- |
-| PSVR2TK-win64-Windows.zip | v1.0.0-experimental-3 | e3eca6151c422bd7896bbfd08025b48ceac90e7b20a7f3362b89613ac2dd9bd0 |
-| CAPIApps-Windows.zip | v1.0.0-experimental-3 | 79df77c32355946db0c5d02a4ca045998b912e746c3f60098b372bf2b41ed933 |
+| PSVR2TK-win64-Windows.zip | v1.0.0-experimental-4 | 43496b11bd9056c00ff91e51a0b8a4929025c1c078295597a9d7113bebe3df68 |
+| CAPIApps-Windows.zip | v1.0.0-experimental-4 | 79df77c32355946db0c5d02a4ca045998b912e746c3f60098b372bf2b41ed933 |
 | PSVR2Toolkit.UnitySetup-Windows.zip | v1.1.0 | 9fb240659188ae1c6549082592a8bd4943dd7ead689fe87278f4600647d62c7b |
 
 The driver and calibration application are direct downloads from BnuuySolutions,
 with byte length and SHA256 checked before extraction. The experimental driver is
-the version recommended in the upstream guide, checked November 8, 2026. The CAPI
+the version pinned by this installer, checked November 30, 2026. The CAPI
 loader is now bundled from the pinned CAPIApps archive and installed at the actual
 client locations described below. No legacy IPC server is needed or launched by
 our direct-CAPI clients. No third-party Toolkit fork is used.

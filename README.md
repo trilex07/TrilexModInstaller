@@ -8,6 +8,12 @@ Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**,
 
 Extract the whole ZIP and run `TrilexModInstaller.exe`. Choose a game, then select **Install mod** or **Download ZIP**. Use **Quick Install** for a fresh Basic VR setup, **Custom Install** to choose add-ons, or **Update mod** to keep the language and add-ons from an existing managed install. Some optional add-ons are downloaded when selected.
 
+## Rapture VR frame-generation update · November 30, 2026
+
+The Rapture VR preview now ships the E090 runtime built from commit `6cb0e99` with the newer HSFG/TXFG integration at `dca24c1`. It adds adaptive GPU-budget planning, refresh-rate-aware scheduling, improved Auto/native-first display-rate selection, safer thin-geometry handling and the latest public frame-generation fixes. The optional proprietary NVIDIA NGX/DLSS runtime is not redistributed; the open HSFG path and fallback remain included.
+
+The installer also keeps the optional PSVR2 Toolkit `v1.0.0-experimental-4`, UnitySetup `v1.1.0` and the per-user CAPI clients. Offline verification passed; physical Rapture headset acceptance is still pending. [Technical evidence and exact hashes](docs/releases/rapture-preview-20261130.md).
+
 ## The Darkness II VR update · November 28, 2026
 
 Installer **1.1.5**, signed catalog **1.1.33**, fixes the warehouse ladder dismount, weapon aiming, off-axis tentacle grabs, and fog and shadow alignment in the Villa.
@@ -31,7 +37,7 @@ Controller guides: [Singularity VR](docs/VR-CONTROLS.md#singularity-vr) · [The 
 - **Singularity VR:** accepted V7 runtime (`7AD356F8`), motion-controlled hands and TMD, physical reload resources, inner-wrist health/E99/item HUD, weapon-mounted ammo HUD, corrected muzzle VFX, HD weapon resources, native menus, Polish text/dubbing, local audio remaster, stereo engine-cutscene cinema, gaze weapon selection/NIS and damage haptics. Gaze requires a compatible headset/backend; Bink video remains mono.
 - **The Darkness II VR:** VR runtime, native hand resources, menu changes, Polish text and optional HD textures. Existing voice modifications are preserved; this release does not supply a Darkness II dubbing pack.
 - **Tiny Tina’s Wonderlands VR:** native x64 OpenXR runtime, stereo, tracked hands, controller aiming, support grip, wrist HUD, menu laser, rumble and optional PSVR2 Toolkit triggers/gaze. The graphics backend follows the selected runtime profile. Packages the current installed runtime/profile; this installer release has offline lifecycle checks, not new headset acceptance.
-- **Everybody’s Gone to the Rapture VR (preview).** The stereo flat-screen menu, 16:9 videos and wider subtitles were checked in the OpenXR simulator. Physical headset verification is pending.
+- **Everybody’s Gone to the Rapture VR (preview).** Includes the E090 runtime with adaptive, refresh-rate-aware HSFG/TXFG frame-generation fixes. The stereo flat-screen menu, 16:9 videos and wider subtitles were checked in the OpenXR simulator. Physical headset verification is pending.
 - **Borderlands 3 VR.** Includes the Auto frame generation update with Hybrid Stereo Frame Generation (HSFG). Steam passed the in-game OpenXR simulator check for Auto. The Epic Games Store build is a preview with installer checks completed and gameplay testing pending.
 - **Manual installation:** select “Prepare files for manual installation”, choose your source game/options, review and choose an output folder. It creates ready-to-copy `files`, README-PL/EN, a manifest and checksums without modifying the game. Original-derived options require readable game sources. Repeat for each game you want to export.
 - **Run the game:** uses Steam for a game folder matched to its installed Steam appmanifest. Disc/GOG/manual copies launch their reviewed EXE directly, from its own folder. The button label stays universal; the game's own launcher/DRM requirements still apply.

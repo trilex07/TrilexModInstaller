@@ -4,6 +4,15 @@ Installer 1.1.5 now uses signed catalog 1.1.38. The update replaces only the
 Darkness II VR Core DLL. The existing installer download and configuration
 files keep their prior contents, including edits made by players.
 
+## Tentacle aiming and throws
+
+- Tentacle grabs use tracked aim for target selection. The existing gaze mode
+  uses the controller ray when usable gaze is unavailable.
+- Gesture throws keep the game's trajectory when it accepts a target. Free
+  throws follow the measured hand swing.
+- The release also includes the earlier fix for OpenXR failing to start when
+  another layer bypasses the game's Present hook.
+
 The new DLL comes from `cd956d6f`; see Darkness2VR handoff `9dc29dde` for the
 simulator evidence. Add either setting under `[Input]` in `Darkness2VR.ini`.
 
@@ -16,6 +25,14 @@ The simulator submitted the marker in stereo and kept the cylinder attached
 during a turn. In the chord test, one button throw used the controller ray
 and preserved the native speed of 100.000. Fixed-controller selection
 between adjacent objects and physical headset acceptance are pending.
+
+## Controls menu follow-up
+
+Darkness2VR build `e704a3b6` adds **Left-hand tentacle aiming guide** and
+**Tentacle throw: L1 + L3** under **VR Settings > Controls**. Each toggle
+applies immediately after saving its existing `[Input]` key. Both default to
+off. The local build passed the offline input, renderer and INI tests.
+Catalog 1.1.38 still uses the manual INI settings listed above.
 
 ## Verification
 

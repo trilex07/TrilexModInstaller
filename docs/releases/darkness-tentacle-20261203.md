@@ -50,3 +50,23 @@ Catalog 1.1.38 still uses the manual INI settings listed above.
 
 The previous signed catalog is retained in release `installer-1.1.5` as
 `catalog-1.1.37.signed.json`. Its Darkness II Core asset remains available.
+
+## Catalog 1.1.39 publication
+
+Installer 1.1.5 now serves build `e704a3b6` through the canonical signed
+catalog. Players can use **VR Settings > Controls** to change both tentacle
+options. Existing values in `Darkness2VR.ini` are carried forward.
+
+- Module `1.1.5-20261203-darkness-controls` replaces only `d3d9.dll`.
+- DLL SHA-256 `9D0A121C1E1EECA4C7C8FD9BDEF47DCB284BD96D4054A323FFC5BA1F53159DE3`.
+- `darkness2-vr-core-20261203-controls.zip`, 1,240,964 bytes, SHA-256
+  `8279920D3EBB6053398BB25A031F4388A3E0A3AB85FB2340BFE45ACF9DAE9C64`.
+- Public signed catalog SHA-256
+  `3B9180CFE4B00AB6E34B4BA01E02354FFCEFDB02C2C85498AF6A21D9A62AB432`.
+- Verified the canonical catalog after redownload and the module through
+  the installer downloader. The scoped catalog comparison preserved every
+  other module. The package fixture passed install, verify, reinstall,
+  repair and uninstall. The VR settings input, renderer and INI fixtures
+  passed on the same source. Live gameplay and headset tests are pending.
+- The previous catalog `catalog-1.1.38.signed.json` and its core package
+  remain available for rollback. The canonical installer ZIP is unchanged.

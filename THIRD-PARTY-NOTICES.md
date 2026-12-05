@@ -12,11 +12,17 @@ No extracted PSK/DDS/audio, full commercial cooked package or publisher private 
 ## PSVR2 per-user clients
 
 The bundled x64 CAPI loader is from Bnuuy Solutions PSVR2Toolkit
-v1.0.0-experimental-3 (MIT). The Darkness2VR x64 helper is source-built from
+v1.0.0-experimental-4 (MIT; the Windows CAPI archive is byte-identical to
+experimental-3). The same installer includes the unmodified upstream packages
+PSVR2TK-win64-Windows.zip (v1.0.0-experimental-4) and
+PSVR2Toolkit.UnitySetup-Windows.zip (v1.1.0, eye calibration). The toolkit
+LICENSE file is MIT. Its README also says the toolkit is free and intended for
+non-commercial use, and that eye-tracking data must not be used commercially.
+UnitySetup is the author's published binary; that repository has no LICENSE file.
+No Sony proprietary DLL is bundled. The Darkness2VR x64 helper is source-built from
 the Trilex/letsgosportsteam runtime (MIT), including KHARVOX-derived interop
 (Copyright 2026 CactusVRStudios, MIT). Full notices and license grant accompany
-the per-user clients and portable bundle. Driver installation remains a separate
-optional upstream download. No Sony proprietary DLL is bundled with these clients.
+the per-user clients and portable bundle.
 
 ## Bundled standalone UE3 decoder
 
@@ -52,4 +58,4 @@ The separate worker uses Python, NumPy, Pillow and the PyInstaller bootloader. T
 
 ## Tiny Tina’s Wonderlands VR
 
-Original Trilex native proxy (MIT), MinHook (BSD-2-Clause), OpenXR loader (Apache-2.0) and optional external PSVR2 Toolkit interop (MIT). Matching notices travel inside the runtime module and under licenses/wonderlands in the portable bundle. No Unreal Engine, UEVR or commercial game code/assets are bundled. PSVR2 Toolkit must be installed separately for its optional features.
+Original Trilex native proxy (MIT), MinHook (BSD-2-Clause), OpenXR loader (Apache-2.0) and optional external PSVR2 Toolkit interop (MIT). Matching notices travel inside the runtime module and under licenses/wonderlands in the portable bundle. No Unreal Engine, UEVR or commercial game code/assets are bundled. The installer can copy the included Toolkit driver into the PlayStation VR2 App and leaves the Sony original beside it.

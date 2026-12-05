@@ -103,6 +103,36 @@ internal static class Psvr2ToolkitTests
             package = package with { Sha256 = Convert.ToHexString(SHA256.HashData(bytes)) };
             var cached = await Psvr2Toolkit.DownloadAsync(http, package, root, default); Check(File.ReadAllBytes(cached).SequenceEqual(bytes));
         });
+        await test("Toolkit status distinguishes the Sony app, the Toolkit driver and the mod loader", () =>
+        {
+            var steam = Fresh(); var library = Fresh(); var local = Fresh();
+            Directory.CreateDirectory(Path.Combine(steam, "steamapps")); Directory.CreateDirectory(Path.Combine(library, "steamapps"));
+            File.WriteAllText(Path.Combine(steam, "steamapps/libraryfolders.vdf"), "\"libraryfolders\" { \"1\" { \"path\" \"" + library.Replace("\\", "\\\\") + "\" } }");
+            File.WriteAllText(Path.Combine(library, "steamapps/appmanifest_2580190.acf"), "\"AppState\" { \"appid\" \"2580190\" \"installdir\" \"PSVR2\" }");
+            var root = Paths.Safe(library, "steamapps/common/PSVR2");
+            var bin = Paths.Safe(root, Psvr2Toolkit.DriverBin); Directory.CreateDirectory(bin);
+            File.WriteAllText(Paths.Safe(bin, "driver_playstation_vr2.dll"), "SONY");
+            var missing = Psvr2Toolkit.Inspect([steam], local);
+            Check(Paths.Same(missing.AppRoot, root) && !missing.DriverInstalled);
+            File.WriteAllText(Paths.Safe(bin, "driver_playstation_vr2_orig.dll"), "SONY");
+            File.WriteAllText(Paths.Safe(bin, "psvr2_toolkit_capi.dll"), "CAPI");
+            var loader = Paths.Safe(root, Psvr2Toolkit.CapiRelative); Directory.CreateDirectory(Path.GetDirectoryName(loader)!);
+            File.WriteAllText(loader, "LOADER");
+            var found = Psvr2Toolkit.Inspect([steam], local);
+            Check(found.DriverInstalled && Paths.Same(found.LoaderPath, loader));
+            var game = Paths.Safe(library, "steamapps/common/TinyTina");
+            var ini = Paths.Safe(game, "OakGame/Binaries/Win64/WonderlandsVR.ini"); Directory.CreateDirectory(Path.GetDirectoryName(ini)!);
+            File.WriteAllText(ini, "[Haptics]\r\nToolkitLoader=C:\\missing\\loader.dll\r\nOther=keep\r\n");
+            var bridgeDir = Paths.Safe(game, "Binaries/Win32"); Directory.CreateDirectory(bridgeDir);
+            File.WriteAllText(Paths.Safe(bridgeDir, "PreSequelPsvr2Bridge.exe"), "bridge");
+            Check(Psvr2Toolkit.BindInstalledMods([steam], loader) == 2);
+            var bound = new IniDocument(File.ReadAllText(ini));
+            Check(bound.Get("Haptics/ToolkitLoader") == loader && bound.Get("Haptics/Other") == "keep");
+            Check(File.ReadAllText(Paths.Safe(bridgeDir, Psvr2Toolkit.LoaderName)) == "LOADER");
+            Check(Psvr2Toolkit.BindInstalledMods([steam], loader) == 0);
+            Check(new IniDocument(File.ReadAllText(ini)).Get("Haptics/ToolkitLoader") == loader);
+            return Task.CompletedTask;
+        });
         if (Environment.GetEnvironmentVariable("TRILEX_PSVR2_UPSTREAM_ROOT") is string upstream)
             await test("Toolkit real upstream ZIP digests, layout and copied driver install", () =>
             {

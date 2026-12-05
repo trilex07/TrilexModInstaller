@@ -1,0 +1,148 @@
+using Microsoft.Win32;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Trilex.Installer.Core;
+
+namespace Trilex.Installer.Desktop;
+
+public partial class GuidedWindow : Window
+{
+    private enum Page { Games, Method, Install, Custom, Zip, Portable }
+    private Page page;
+    private readonly InstallerViewModel vm;
+    private readonly ManualKit? kit;
+    internal GuidedWindow(ManualKit? kit = null)
+    {
+        InitializeComponent();
+        this.kit = kit;
+        vm = new InstallerViewModel(kit != null);
+        DataContext = vm;
+        vm.UiLanguage = "en";
+        if (kit != null)
+        {
+            if (!vm.ReleasedGames.Any(g => g.Id == kit.GameId)) throw new InvalidDataException("Game missing from the signed catalog.");
+            vm.SelectGame(kit.GameId);
+            vm.ManualExport = true;
+            vm.SelectPackage(kit.Full);
+            Navigate(Page.Portable);
+            Loaded += async (_,_) => await vm.Run(vm.Detect);
+        }
+        else
+        {
+            PopulateLibrary();
+            Navigate(Page.Games);
+            Loaded += async (_,_) => {await vm.Run(vm.RefreshGuidedLibrary);PopulateLibrary();};
+        }
+        Closing += (_,e) => { if(vm.Busy){vm.Cancel();e.Cancel=true;} else vm.Dispose(); };
+    }
+
+    private void PopulateLibrary()
+    {
+        Library.Children.Clear();
+        foreach (var game in vm.ReleasedGames)
+        {
+            var card = new StackPanel();
+            var cover = SteamRoots.Discover()
+                .Select(root => Path.Combine(root,"appcache","librarycache",game.SteamAppId,"library_hero.jpg"))
+                .FirstOrDefault(File.Exists);
+            if (cover != null)
+            {
+                try { card.Children.Add(new Image { Source=new BitmapImage(new Uri(Path.GetFullPath(cover))), Height=94, Stretch=Stretch.UniformToFill }); }
+                catch(Exception ex) when(ex is IOException or NotSupportedException or System.FormatException) { }
+            }
+            card.Children.Add(new TextBlock{Text=game.Name,FontSize=21,FontWeight=FontWeights.SemiBold,Margin=new Thickness(12)});
+            var button=new Button{Content=card,Margin=new Thickness(0,0,12,12),Padding=new Thickness(5),HorizontalContentAlignment=HorizontalAlignment.Stretch};
+            button.Click += (_,_) => {vm.SelectGame(game.Id);Navigate(Page.Method);};
+            Library.Children.Add(button);
+        }
+    }
+
+    private void Navigate(Page target)
+    {
+        page=target;
+        static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+        Library.Visibility=Show(page==Page.Games); Methods.Visibility=Show(page==Page.Method);
+        Folder.Visibility=Show(page is Page.Install or Page.Portable); Modes.Visibility=Show(page==Page.Install);
+        Options.Visibility=Show(page==Page.Custom); ZipOptions.Visibility=Show(page==Page.Zip);
+        Prepare.Visibility=Show(page==Page.Portable); Manage.Visibility=Show(page is Page.Install or Page.Games);
+        Toolkit.Visibility=Show(page is Page.Install or Page.Games or Page.Portable);
+        Feedback.Visibility=Visibility.Collapsed;
+        Back.Visibility=Show(page is not (Page.Games or Page.Portable));
+        Back.Content=page switch {Page.Method=>"‹   Change game",Page.Custom=>"‹   Back to installation",_=>"‹   Back to install options"};
+        Heading.Text=page==Page.Games?"Choose a game":vm.GameName;
+        Hint.Text=page switch {
+            Page.Games=>"Select the game you want to play in VR.",
+            Page.Method=>"How would you like to install the mod?",
+            Page.Install=>"Automatic installation",
+            Page.Custom=>"Choose add-ons. Basic VR is included.",
+            Page.Zip=>"Choose a package to download.",
+            _=>kit?.Full==true?"Prepare Full Offline files":"Prepare Basic VR files"};
+        if(page==Page.Custom)
+        {
+            var extras=vm.Modules.Where(m=>!m.Manifest.Required && !(vm.GameId=="darkness2" && m.Manifest.Id=="darkness-menu")).ToList();
+            Extras.ItemsSource=extras;
+            NoExtras.Visibility=Show(extras.Count==0 && vm.GameId!="darkness2");
+        }
+        if(page==Page.Zip)
+        {
+            FullCard.Visibility=Show(vm.HasFullPackage);
+            FullDetail.Text=vm.IsSingularity?"Basic VR, HD textures, remastered audio and VR HUD.": "Basic VR and available visual add-ons for this game.";
+            Basic.IsChecked=true;
+            UpdateDownloadLabel();
+        }
+    }
+    private void Back_Click(object sender,RoutedEventArgs e) => Navigate(page switch {Page.Method=>Page.Games,Page.Custom=>Page.Install,_=>Page.Method});
+    private async void InstallMethod_Click(object sender,RoutedEventArgs e)
+    {
+        Navigate(Page.Install);
+        await vm.Run(vm.Detect);
+        vm.SelectPackage(false);
+    }
+    private void ZipMethod_Click(object sender,RoutedEventArgs e)=>Navigate(Page.Zip);
+    private void Custom_Click(object sender,RoutedEventArgs e)=>Navigate(Page.Custom);
+    private void UpdateDownloadLabel()=>Download.Content=Full.IsChecked==true?"Download Full Offline ZIP":"Download Basic VR ZIP";
+    private void PackageChanged(object sender,RoutedEventArgs e){if(Download!=null)UpdateDownloadLabel();}
+    private async void Browse_Click(object sender,RoutedEventArgs e)
+    {
+        var dialog=new OpenFolderDialog{Title="Select the game folder"};
+        if(dialog.ShowDialog(this)==true){vm.GameRoot=dialog.FolderName;await vm.Run(vm.Validate);if(vm.DetectionStatus.Length==0)Feedback.Visibility=Visibility.Visible;}
+    }
+    private async Task Install(bool basic)
+    {
+        if(basic)vm.SelectPackage(false);
+        Feedback.Visibility=Visibility.Visible;
+        await vm.Run(async ct=>{await vm.Review(ct);await vm.Execute(ct,vm.NeedsRepair);await vm.AfterInstall(ct);});
+    }
+    private async void Quick_Click(object sender,RoutedEventArgs e)=>await Install(true);
+    private async void InstallCustom_Click(object sender,RoutedEventArgs e)=>await Install(false);
+    private async void Download_Click(object sender,RoutedEventArgs e)
+    {
+        bool full=Full.IsChecked==true;
+        var dialog=new SaveFileDialog{Title="Save offline ZIP",Filter="ZIP archive|*.zip",FileName=$"{vm.GameId}-VR-{(full?"Full-Offline":"Basic")}.zip"};
+        if(dialog.ShowDialog(this)!=true)return;
+        Feedback.Visibility=Visibility.Visible;
+        await vm.Run(ct=>vm.SaveManualZip(dialog.FileName,full,ct));
+    }
+    private async void Prepare_Click(object sender,RoutedEventArgs e)
+    {
+        var dialog=new OpenFolderDialog{Title="Choose a separate output folder for the manual files"};
+        if(dialog.ShowDialog(this)!=true)return;
+        vm.ExportParent=dialog.FolderName;
+        Feedback.Visibility=Visibility.Visible;
+        await vm.Run(async ct=>{await vm.ManualInstall(ct);await vm.Execute(ct);});
+    }
+    private void Cancel_Click(object sender,RoutedEventArgs e)=>vm.Cancel();
+    private async void Toolkit_Click(object sender,RoutedEventArgs e)=>await vm.Run(vm.ConfigurePsvr2);
+    private async void Calibrate_Click(object sender,RoutedEventArgs e)=>await vm.Run(vm.CalibratePsvr2);
+    private async void Locate_Click(object sender,RoutedEventArgs e)=>await vm.Run(vm.LocatePsvr2);
+    private async void Manage_Click(object sender,RoutedEventArgs e)
+    {
+        var advanced=new MainWindow(vm.GameId){Owner=this};
+        advanced.ShowDialog();
+        await vm.Run(vm.RefreshGuidedLibrary);
+        PopulateLibrary();
+        Navigate(Page.Games);
+    }
+}

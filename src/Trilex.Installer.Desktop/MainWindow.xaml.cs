@@ -6,9 +6,10 @@ namespace Trilex.Installer.Desktop;
 public partial class MainWindow : Window
 {
     private readonly InstallerViewModel vm=new();
-    public MainWindow()
+    public MainWindow(string? selectedGame=null)
     {
         InitializeComponent();DataContext=vm;
+        if(selectedGame!=null){vm.SelectGame(selectedGame);vm.UiLanguage="en";}
         Closing+=(s,e)=>{if(vm.Busy){vm.Cancel();e.Cancel=true;}else vm.Dispose();};
         Loaded+=async(s,e)=>await vm.Run(vm.Startup);
     }
@@ -61,6 +62,8 @@ public partial class MainWindow : Window
     private async void Launch_Click(object sender,RoutedEventArgs e)=>await vm.Run(ct=>{vm.Launch();return Task.CompletedTask;});
     private void Logs_Click(object sender,RoutedEventArgs e)=>vm.OpenLogs();
     private async void Psvr2_Click(object sender,RoutedEventArgs e)=>await vm.Run(vm.ConfigurePsvr2);
+    private async void Calibrate_Click(object sender,RoutedEventArgs e)=>await vm.Run(vm.CalibratePsvr2);
+    private async void Locate_Click(object sender,RoutedEventArgs e)=>await vm.Run(vm.LocatePsvr2);
     private void Prerequisite_Click(object sender,RoutedEventArgs e)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Trilex.Installer.Core.WindowsPrerequisites.VisualCppX86Url){UseShellExecute=true});
     private void PrerequisiteX64_Click(object sender,RoutedEventArgs e)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Trilex.Installer.Core.WindowsPrerequisites.VisualCppX64Url){UseShellExecute=true});
     private async void Import_Click(object sender,RoutedEventArgs e){var dialog=new OpenFileDialog{Filter="Signed catalog|*.json",Multiselect=false};if(dialog.ShowDialog(this)==true)await vm.Run(ct=>{vm.ImportCatalog(dialog.FileName);return Task.CompletedTask;});}

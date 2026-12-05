@@ -1,17 +1,26 @@
+## Guided installer in this source build
+
+Choose a game, then select **Install mod** or **Download ZIP**.
+
+- **Install mod** detects the game folder. **Quick Install** installs Basic VR. **Custom Install** lets you select the available add-ons and shows the resulting selection before installing. For Singularity, selecting Polish dubbing also enables Polish text for the movie tracks.
+- **Download ZIP** only needs a save location. Singularity has **Basic VR** and **Full Offline**. Full Offline includes HD textures, the audio remaster, the VR HUD and the pinned tools needed to prepare them. Polish language packs are available through Custom Install.
+- On the target PC, extract the whole ZIP and run **Prepare Manual Files.exe**. Select the compatible game folder and a separate output location. The tool prepares a `files` folder offline from your own game assets. Follow the generated `README-EN.md` before copying.
+- **Maintenance and advanced options** opens the existing verification, repair, restore, catalog and log controls.
+
 ## November 23: installer 1.1.4 adds Everybody's Gone to the Rapture VR (preview)
 
-Download the [latest full installer](https://github.com/trilex07/TrilexModInstaller/releases/latest). Rapture VR needs an NVIDIA GPU for foveation; PSVR2 Toolkit is optional; headset acceptance of this build is pending. See [installer 1.1.4](docs/releases/installer-1.1.4.md).
+Download the [latest full installer](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip). Rapture VR needs an NVIDIA GPU for foveation; PSVR2 Toolkit is optional; headset acceptance of this build is pending. See [installer 1.1.4](docs/releases/installer-1.1.4.md).
 
 ## November 16 Wonderlands patch
 
-Download the [latest full installer](https://github.com/trilex07/TrilexModInstaller/releases/latest).
+Download the [latest full installer](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip).
 See [Steam changes, Epic selection and verification limits](docs/releases/wonderlands-patch-20261116.md).
 
 # Trilex Mod Installer
 
 Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**, **The Darkness II VR** and **Tiny Tina’s Wonderlands VR**.
 
-**[Download the latest installer for Windows](https://github.com/trilex07/TrilexModInstaller/releases/latest)** · **[VR controls for all three games](docs/VR-CONTROLS.md)**
+**[Download the latest installer for Windows](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip)** · **[VR controls for all three games](docs/VR-CONTROLS.md)**
 
 Extract the whole ZIP and run `TrilexModInstaller.exe`. Select a game, choose its installed folder and options, then review and install. No Python or .NET installation is required. The executable is not Authenticode signed.
 

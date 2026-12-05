@@ -33,3 +33,27 @@ Published the same evening into `installer-1.1.5`; `catalog.signed.json` = catal
 - Static evidence only: audit 1539 pins PASS, 39 vtable relations, Epic ctest 138/138. Not run in game.
 - Rollback to Steam-only update: re-upload catalog-1.1.41.signed.json as catalog.signed.json.
 - Verified: `verify` -> 1.1.42; downloaded Epic zip hash equals the catalog's archiveSha256.
+
+## Hotfix 2026.12.05b for Steam and Epic (catalog 1.1.43)
+
+Published into `installer-1.1.5`; `catalog.signed.json` = catalog-1.1.43. Scripts in `hotfix-1.1.43/`.
+
+| Asset | SHA-256 |
+|---|---|
+| borderlands3-vr-steam-20261205b.zip | 413A9ADD3842CFC8E4512139B3D591A44AFE0F802BC6CC5585C3040F900DA8C8 |
+| borderlands3-vr-epic-20261205b.zip | 99F96180AE4D9B8BD493B6C2E11B10D94031D02FCC725D490257288B799655FD |
+| catalog-1.1.43.signed.json (= catalog.signed.json) | 7758240996ABDDA15B43F88086DACDE5FCE9935AE3868B87EF7307F5F47FAF48 |
+| runtime/xinput1_3.dll (Steam) | 0689140A81DCD0F43FB8C053C0B711DA48DEA13608F1EDA41F10F1F47DDA9A1C |
+| runtime/xinput1_3.dll (Epic) | E97C5B549892867EDDF1D96264EBEECDEA94EC9C56E9633C5BC91D53BC9C4E40 |
+
+- Source: Borderlands3VR `codex/integration-20261204` @ efe1125 (Steam `r_int_vis`, Epic `r_int_epic`).
+- Changes: both wheels on R3 (hold 0.5 s D-pad wheel, 1.2 s weapon wheel, R3 tap closes), L3 sprint only;
+  right-shoulder weapon reach zone top raised to 0.40 m over the eyes, no button; NGX searches `BL3VR\` before the exe dir.
+- Base files (loader, licenses, vrui) byte-for-byte from the 20261205 zips; README adds the R3/belt/shoulder controls.
+  Same INI values and beforeSha256 as 20261205.
+- nvngx_dlss.dll is NOT bundled: installer 1.1.5 accepts only its fixed BL3 target list (`Paths.Borderlands3Target`),
+  so bundling DLSS needs a new installer build.
+- Simulator: trial-248/249 (jakobs captures) pass: L3 sprint no wheel, D-pad wheel at 0.8 s, weapon wheel at 1.6 s,
+  tap closes, two reaches swap VLA -> TOR -> MAL, cheek pose no swap, DLAA status=2. Epic: ctest 138/138, not run in game.
+- Rollback: re-upload catalog-1.1.42.signed.json (A02FB862...) as catalog.signed.json.
+- Verified: `verify` -> 1.1.43; `verify-downloads ... borderlands3 vr-core` PASS; downloaded Epic zip hash = catalog.

@@ -1,0 +1,13 @@
+installer-1.1.6 release assets (verified after download 2026-12-05 23:4x):
+63a7c08187e3d210b7084b56598cb753be8b53345b870a59314bf6fc3ecf06c7 *up116b/Trilex-Mod-Installer-1.1.6-Borderlands3-DLSS-20261205-win-x64.zip
+63a7c08187e3d210b7084b56598cb753be8b53345b870a59314bf6fc3ecf06c7 *up116b/TrilexModInstaller-win-x64.zip
+0771736afddd2ccde7ea9e61ef9a85fed5a5c81e3f93244503e8084aadfa3c6c *borderlands3-vr-epic-20261205c.zip
+581dbc73c067ec02e9445b7f769252345991ee9cfe6e9d441ea48aaeb42e5f16 *borderlands3-vr-steam-20261205c.zip
+c892aeec05a5fde27e45ea13a6118c2f31aab3c790b16b447eab680ec038ea81 *catalog-c2-1.1.44.signed.json
+7758240996abdda15b43f88086dacde5fce9935ae3868b87ef7307f5f47faf48 *../rel1206/catalog-1.1.43.signed.json
+4e258e38a12e31c1b8fc08bf18550ca1a648f9375fe4c4f132a541af1e035967 *inst116b/SHA256SUMS.txt
+23809be6c59d570431103b57c630d7c6eed6b24d9b9351bcbe91242d3bdb6af5  LICENSE
+bbd1fcd6c0c2634248a2cc59591b30046f9cde4c83efae41234fca46eb2a7c92  THIRD-PARTY-NOTICES.md
+21bb857e3161ee0215a3c3227e5f2a0fdce497d1aa71c28baf4591f49c99aa52  TrilexModInstaller.exe
+c892aeec05a5fde27e45ea13a6118c2f31aab3c790b16b447eab680ec038ea81  catalog.signed.json
+f09a9a57f694adeaf8e81982dadd905147160646e79cef61e3e4ba95fc063d33  packages/vr-core.zip

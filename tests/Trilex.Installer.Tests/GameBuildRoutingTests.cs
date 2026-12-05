@@ -109,6 +109,9 @@ internal static class GameBuildRoutingTests
             foreach(var name in new[]{"nvngx_dlss.dll","nvngx_dlssg.dll","licenses/NVIDIA/LICENSE.txt","licenses/NVIDIA/THIRD-PARTY-NOTICES.txt"})
                 Check(Paths.WonderlandsTarget("OakGame/Binaries/Win64/"+name));
             Check(!Paths.WonderlandsTarget("OakGame/Binaries/Win64/_nvngx.dll")&&!Paths.WonderlandsTarget("OakGame/Binaries/Win64/nvngx_dlssd.dll"));
+            // Installer 1.1.6: Borderlands 3 ships the DLSS runtime in BL3VR\ (beside the proxy's loader), never beside the exe.
+            Check(Paths.Borderlands3Target("OakGame/Binaries/Win64/BL3VR/nvngx_dlss.dll")&&Paths.Borderlands3Target("OakGame/Binaries/Win64/BL3VR/LICENSE-NVIDIA-RTX-SDK.txt"));
+            Check(!Paths.Borderlands3Target("OakGame/Binaries/Win64/nvngx_dlss.dll")&&!Paths.Borderlands3Target("OakGame/Binaries/Win64/BL3VR/nvngx_dlssg.dll"));
             return Task.CompletedTask;
         });
         await test("Epic manifest discovery checks actual game layout and preserves unknown hash consent",()=>

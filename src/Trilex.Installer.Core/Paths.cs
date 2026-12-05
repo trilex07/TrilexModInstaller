@@ -61,7 +61,7 @@ public static class Paths
     public static bool Borderlands3Target(string path) =>
         Same(path, Borderlands3Runtime.Bin + "xinput1_3.dll") ||
         Same(path, Borderlands3Runtime.Profile) || Same(path, Borderlands3Runtime.Loader) ||
-        new[] {"README-Borderlands3VR.txt", "LICENSE-OpenXR.txt", "LICENSE-MinHook.txt", "LICENSE-TXFG.txt"}
+        new[] {"README-Borderlands3VR.txt", "LICENSE-OpenXR.txt", "LICENSE-MinHook.txt", "LICENSE-TXFG.txt", "nvngx_dlss.dll", "LICENSE-NVIDIA-RTX-SDK.txt"}
             .Any(name => Same(path, Borderlands3Runtime.Bin + "BL3VR/" + name)) ||
         Borderlands3UiArt.Any(name => Same(path, Borderlands3Runtime.Bin + "vrui/" + name));
 

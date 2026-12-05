@@ -40,6 +40,15 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         var canonical=assets.EnumerateArray().Single(x=>x.GetProperty("name").GetString()=="catalog.signed.json");
         Task<Catalog> ReadAsset(JsonElement asset)=>FetchAsync(new Uri(asset.GetProperty("browser_download_url").GetString()??throw new InvalidDataException("Missing catalog URL")),ct);
         var current=await ReadAsset(canonical);
+        // Catalog channel 2 (installer 1.1.6+): catalog-c2.signed.json may carry targets installer 1.1.5
+        // rejects (the bundled NVIDIA DLSS runtime for Borderlands 3). 1.1.5 never matches this name and keeps
+        // reading catalog.signed.json / catalog-X.Y.Z; this installer prefers channel 2 when it is newer.
+        var channel2=assets.EnumerateArray().Where(x=>x.GetProperty("name").GetString()=="catalog-c2.signed.json").ToList();
+        if(channel2.Count==1)
+        {
+            var c2=await ReadAsset(channel2[0]);
+            if(Version.TryParse(c2.Version,out var c2Version) && Version.TryParse(current.Version,out var canonicalVersion) && c2Version>canonicalVersion)current=c2;
+        }
         var versioned=assets.EnumerateArray().Select(asset=>
         {
             var match=System.Text.RegularExpressions.Regex.Match(asset.GetProperty("name").GetString()??"", @"^catalog-(\d+\.\d+\.\d+)\.signed\.json$");

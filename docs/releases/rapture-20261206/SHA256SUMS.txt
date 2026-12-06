@@ -1,0 +1,4 @@
+4c1757db19afa3db33e17df4ae4e1d5cc9a2158ae0f4c008e6c9d6e06240b695 *rapture-vr-core-20261206.zip
+b8e0e4dc46f92e7f4edabb7ee02b4853fe4766c63bd9b7d4e1a7f91e16aec996 *catalog-1.1.51.signed.json
+b8e0e4dc46f92e7f4edabb7ee02b4853fe4766c63bd9b7d4e1a7f91e16aec996 *catalog.signed.json
+7b189c3de3eb9b197cc11799de72cfb5ba2e8f97d06027d9b15d1758698a608a *catalog-c2.signed.json

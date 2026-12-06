@@ -1,0 +1,4 @@
+b027bba0b802f086a98ff77d9a85dd9ac28621497ebf9efc0902c3fe16a15ead *wonderlands-vr-steam-fg-20261207.zip
+f2e5db89e94af7510f9a518e3952f0f16bd7f27f3010df8e61594f476ef9ea05 *catalog-1.1.53.signed.json
+f2e5db89e94af7510f9a518e3952f0f16bd7f27f3010df8e61594f476ef9ea05 *catalog.signed.json
+ab62a8aa9824bb5e5035c587eee76ea0381d92b1c0f583f19e6ffd4d30b55416 *catalog-c2.signed.json

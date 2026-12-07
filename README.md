@@ -10,8 +10,9 @@ Extract the whole ZIP and run `TrilexModInstaller.exe`. Choose a game, then sele
 
 ## Borderlands 3 VR update · December 7, 2026
 
-Installer **1.1.7** (also 1.1.6), signed catalog **1.1.57** (DLSS catalog **1.1.58**). Select **Borderlands 3 VR → Update**. Fixes from player reports:
+Installer **1.1.7** (also 1.1.6), signed catalog **1.1.59** (DLSS catalog **1.1.60**). Select **Borderlands 3 VR → Update**. Fixes from player reports:
 
+- **Sound follows your head** (update 2026-12-07b): the game's audio listener now turns with your head on foot, so sounds no longer seem to come from behind after you turn your head.
 - **Empty gun:** with manual reloading on, hold the trigger on an empty gun for about half a second and the reload finishes by itself.
 - **Backpack and pause on Meta Quest:** tap the left Menu button for the ECHO menu (inventory, skills, map), hold it for pause.
 - **View and walking direction drifting apart:** recenter now fully resets the direction, a lasting mismatch is repaired automatically, and the view recenters when you put the headset back on.

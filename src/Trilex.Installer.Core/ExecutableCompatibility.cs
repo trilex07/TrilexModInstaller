@@ -13,6 +13,7 @@ public static class ExecutableCompatibility
             ("darkness2","Darkness2GameAdapter")=>new Darkness2GameAdapter(),
             ("wonderlands","WonderlandsGameAdapter")=>new WonderlandsGameAdapter(),
             ("rapture","RaptureGameAdapter")=>new RaptureGameAdapter(),
+            (PreSequelRuntime.GameId,"PreSequelGameAdapter")=>new PreSequelGameAdapter(),
             _=>null
         };
         if(adapter is null||location.Compatible||!PlanBuilder.ValidHash(location.ExeHash))return false;

@@ -933,6 +933,67 @@ await Test("Rapture x64 adapter, Bin64 targets, panel art, install/export/restor
     await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{Modules=[m with{Files=[m.Files[0] with{Path="OakGame/Binaries/Win64/xinput1_3.dll"}]}]})));
     await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{SteamAppId="1"})));
 });
+await Test("Pre-Sequel x86 adapter, per-PC OpenXR profile, install/restore, guard and foreign targets",async()=>
+{
+    var f=Fixture();Directory.CreateDirectory(Paths.Safe(f.Root,"Binaries/Win32"));Directory.CreateDirectory(Paths.Safe(f.Root,"WillowGame"));
+    var exe=Paths.Safe(f.Root,PreSequelRuntime.Executable);var pe=new byte[256];
+    using(var stream=new MemoryStream(pe))using(var writer=new BinaryWriter(stream)){writer.Write((ushort)0x5A4D);stream.Position=60;writer.Write(128);stream.Position=128;writer.Write(0x4550);writer.Write((ushort)0x14C);stream.Position=152;writer.Write((ushort)0x10B);}File.WriteAllBytes(exe,pe);
+    var initial=Package(f);var sha=initial.Files[0].Sha256;
+    var m=initial with{Files=[new(PreSequelRuntime.Proxy,"data/mod.bin",sha,"copy","mod-authored"),new(PreSequelRuntime.Loader,"data/mod.bin",sha,"copy","licensed"),
+        new(PreSequelRuntime.OwnershipMarker,"data/mod.bin",sha,"copy","mod-authored"),new(PreSequelRuntime.Profile,"","","ini","mod-authored",IniValues:new(){{"Diagnostics/NativeMonoXr","1"}})]};
+    var game=new GameManifest(PreSequelRuntime.GameId,"Borderlands: The Pre-Sequel VR","preview","PreSequelGameAdapter","261640",PreSequelRuntime.Executable,[new string('0',64)],[m]);
+    PlanBuilder.ValidateManifest(game);
+    var location=new PreSequelGameAdapter().Validate(f.Root,game);Assert(!location.Compatible&&ExecutableCompatibility.CanTry(game,location));
+    var steam=f.Root+"-steam";var runtime=Path.Combine(steam,"steamapps","common","SteamVR","steamxr_win32.json");
+    await Reject(()=>Sync(()=>PreSequelRuntime.Configure([m],f.Root,[f.Root+"-no-steam"])));
+    Directory.CreateDirectory(Path.GetDirectoryName(runtime)!);File.WriteAllText(runtime,"{}");
+    var modules=PreSequelRuntime.Configure([m],f.Root,[steam]);
+    var values=modules[0].Files.Single(x=>x.Kind=="ini").IniValues!;
+    Assert(values["Diagnostics/NativeMonoXrLoader"]==Paths.Safe(f.Root,PreSequelRuntime.Loader)&&values["Diagnostics/NativeMonoXrManifest"]==runtime);
+    Assert(values["Diagnostics/NativeMonoXrDirectory"]==Paths.Safe(f.Root,PreSequelRuntime.XrDirectory)&&values["Diagnostics/NativeMonoXrOwnership"]==PreSequelRuntime.OwnershipId&&values["Diagnostics/NativeMonoXr"]=="1");
+    Assert(PreSequelRuntime.OwnershipId.Length==32&&PreSequelRuntime.OwnershipId.All(c=>"0123456789abcdef".Contains(c)));
+    var plan=new InstallPlan(game.Id,m.Version,f.Root,location.ExeHash!,new("en","en","en",[]),modules,game.Executable,new(f.Root,location.ExeHash!));
+    var receipt=await f.Installer.InstallAsync(plan,Archives(f,m),null,default);Assert(f.Installer.Verify(f.Root).Count==0);
+    Assert(File.ReadAllText(Paths.Safe(f.Root,PreSequelRuntime.Profile)).Contains("NativeMonoXrOwnership="+PreSequelRuntime.OwnershipId));
+    Assert(GameLauncher.CreateStartInfo(game,location,receipt).Arguments=="");
+    Assert(ProcessGuardPolicy.Refusal(f.Root,1,2,"BorderlandsPreSequel",exe) is not null&&ProcessGuardPolicy.Refusal(f.Root,1,2,"Steam",null) is null);
+    ManualExporter.Export(plan,Archives(f,m),f.Root+"-presequel-export",f.Installer,null,default);
+    Assert(File.ReadAllText(Path.Combine(f.Root+"-presequel-export","README-EN.md")).Contains("MaxAllowableResolutionX=5008"));
+    f.Installer.Uninstall(f.Root,default);Assert(!File.Exists(Paths.Safe(f.Root,PreSequelRuntime.Proxy))&&!File.Exists(Paths.Safe(f.Root,PreSequelRuntime.Profile))&&File.Exists(exe));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{Modules=[m with{Files=[m.Files[0] with{Path=PreSequelRuntime.Executable}]}]})));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{Modules=[m with{Files=[m.Files[0] with{Path="Binaries/Win32/other.dll"}]}]})));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{SteamAppId="1"})));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(f.Game(m))));
+});
+await Test("Pre-Sequel engine settings apply and restore exactly, keep player changes and never overwrite VR options",async()=>
+{
+    var f=Fixture();var documents=f.Root+"-Dokumenty-Żółć";var local=f.Root+"-local";
+    await Reject(()=>Sync(()=>PreSequelUserSettings.Apply(documents,local)));
+    var config=PreSequelUserSettings.EngineConfig(documents);Directory.CreateDirectory(Path.GetDirectoryName(config)!);
+    var original=Encoding.Latin1.GetBytes("[URL]\r\nProtocol=unreal\r\n[Other]\r\nResX=1\r\nPaths=a\r\nPaths=b\r\n[SystemSettings]\r\nStaticDecals=True\r\nDynamicDecals=True\r\nDistortion=True\r\nAmbientOcclusion=True\r\nDepthOfField=True\r\nFullscreen=True\r\nResX=1920\r\nResY=1080\r\n[WinDrv.WindowsClient]\r\nMaxAllowableResolutionX=2560\r\n; caf\u00e9\r\n");
+    File.WriteAllBytes(config,original);File.SetAttributes(config,FileAttributes.ReadOnly);
+    PreSequelUserSettings.Apply(documents,local);PreSequelUserSettings.Apply(documents,local);
+    var applied=File.ReadAllText(config,Encoding.Latin1);
+    Assert(applied.Contains("[Other]\r\nResX=1\r\nPaths=a\r\nPaths=b\r\n")&&applied.Contains("\r\nResX=5008\r\n")&&applied.Contains("ResY=2816\r\n")&&applied.Contains("WindowedFullscreen=True\r\n")&&applied.Contains("MaxAllowableResolutionY=2816\r\n")&&applied.Contains("DepthOfField=False\r\n")&&applied.Contains("; caf\u00e9"));
+    Assert((File.GetAttributes(config)&FileAttributes.ReadOnly)!=0);
+    PreSequelUserSettings.Restore(documents,local);Assert(File.ReadAllBytes(config).SequenceEqual(original));
+    PreSequelUserSettings.Apply(documents,local);File.SetAttributes(config,FileAttributes.Normal);
+    File.WriteAllText(config,File.ReadAllText(config,Encoding.Latin1).Replace("\r\nResY=2816\r\n","\r\nResY=1440\r\n"),Encoding.Latin1);
+    PreSequelUserSettings.Restore(documents,local);var kept=File.ReadAllText(config,Encoding.Latin1);
+    Assert(kept.Contains("ResY=1440")&&kept.Contains("\r\nResX=1920\r\n"));
+    Assert(PreSequelUserSettings.SeedVrSettings(local));var options=Paths.Safe(local,"PreSequelVR/vr-settings.ini");
+    Assert(File.ReadAllText(options).Contains("AimPitchDeg=-5"));File.WriteAllText(options,"mine");
+    Assert(!PreSequelUserSettings.SeedVrSettings(local)&&File.ReadAllText(options)=="mine");
+});
+await Test("PSVR2 client recovery accepts a journal left by an earlier installer",async()=>
+{
+    var f=Fixture();var local=f.Root+"-clients";var state=Paths.Safe(local,"Trilex/PSVR2Toolkit");Directory.CreateDirectory(state);
+    string[] old=[Psvr2ClientRuntime.Loader,Psvr2ClientRuntime.DarknessLoader,Psvr2ClientRuntime.DarknessBridge,Psvr2ClientRuntime.Notice];
+    Json.Write(Paths.Safe(state,"clients-pending.json"),new ToolkitJournal("clients-backup-"+Guid.NewGuid().ToString("N"),old.ToDictionary(n=>n,n=>(string?)null),old.ToDictionary(n=>n,n=>new string('0',64))));
+    Psvr2ClientRuntime.Install(local,Psvr2ClientRuntime.Files.ToDictionary(n=>n,n=>Encoding.UTF8.GetBytes(n)),()=>{});
+    Assert(File.Exists(Paths.Safe(local,Psvr2ClientRuntime.PreSequelBridge))&&!File.Exists(Paths.Safe(state,"clients-pending.json")));
+    await Task.CompletedTask;
+});
 await Test("Wonderlands x64 adapter, unknown hash consent, install/export/restore and DX11 launch",async()=>
 {
     var f=Fixture();var bin=Paths.Safe(f.Root,"OakGame/Binaries/Win64/xinput1_3.dll");Directory.CreateDirectory(Path.GetDirectoryName(bin)!);Directory.CreateDirectory(Paths.Safe(f.Root,"OakGame/Content"));

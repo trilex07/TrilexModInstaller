@@ -9,8 +9,10 @@ public static class Psvr2ClientRuntime
     public const string Loader = "Trilex/PSVR2Toolkit/capi/psvr2_toolkit_capi_loader.dll";
     public const string DarknessLoader = "Darkness2VR/runtime/psvr2/psvr2_toolkit_capi_loader.dll";
     public const string DarknessBridge = "Darkness2VR/runtime/psvr2/Darkness2Psvr2Bridge.exe";
+    public const string PreSequelLoader = "PreSequelVR/runtime/psvr2/psvr2_toolkit_capi_loader.dll";
+    public const string PreSequelBridge = "PreSequelVR/runtime/psvr2/PreSequelPsvr2Bridge.exe";
     public const string Notice = "Trilex/PSVR2Toolkit/THIRD-PARTY-PSVR2.txt";
-    public static readonly string[] Files = [Loader, DarknessLoader, DarknessBridge, Notice];
+    public static readonly string[] Files = [Loader, DarknessLoader, DarknessBridge, PreSequelLoader, PreSequelBridge, Notice];
     private const string State = "Trilex/PSVR2Toolkit";
 
     public static string LoaderPath(string localAppData) => Paths.Safe(localAppData, Loader);
@@ -61,17 +63,18 @@ public static class Psvr2ClientRuntime
     {
         requireIdle();var saved=Json.Read<ToolkitJournal>(journal);
         if(!Regex.IsMatch(saved.Backup,"^clients-backup-[a-f0-9]{32}$") ||
-            !Files.ToHashSet().SetEquals(saved.Previous.Keys) || !Files.ToHashSet().SetEquals(saved.Expected.Keys))
+            // A journal left by an earlier installer version lists fewer clients.
+            saved.Previous.Count==0 || !saved.Previous.Keys.All(Files.Contains) || !saved.Expected.Keys.ToHashSet().SetEquals(saved.Previous.Keys))
             throw new InvalidDataException("Invalid PSVR2 client recovery journal");
         var backup=Paths.Safe(state,saved.Backup);
-        foreach(var name in Files)
+        foreach(var name in saved.Previous.Keys)
         {
             var old=saved.Previous[name];var current=Paths.HashOrNull(Paths.Safe(root,name));
             if(old is not null && !Paths.Same(Paths.Hash(Paths.Safe(backup,name)),old))throw new IOException("PSVR2 client recovery backup changed");
             if(current is not null && !Paths.Same(current,old) && !Paths.Same(current,saved.Expected[name]))
                 throw new IOException("PSVR2 client recovery refused external change: "+name);
         }
-        foreach(var name in Files)
+        foreach(var name in saved.Previous.Keys)
         {
             var target=Paths.Safe(root,name);
             if(Paths.Same(Paths.HashOrNull(target),saved.Previous[name]))continue;

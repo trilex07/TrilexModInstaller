@@ -13,6 +13,7 @@
     <EmbeddedResource Include="../../catalog/trusted-publisher.pem" Link="trusted-publisher.pem"/>
     <EmbeddedResource Include="$(Psvr2ClientAssets)/psvr2_toolkit_capi_loader.dll" LogicalName="Trilex.Psvr2.psvr2_toolkit_capi_loader.dll"/>
     <EmbeddedResource Include="$(Psvr2ClientAssets)/darkness/Darkness2Psvr2Bridge.exe" LogicalName="Trilex.Psvr2.Darkness2Psvr2Bridge.exe"/>
+    <EmbeddedResource Include="$(Psvr2ClientAssets)/presequel/PreSequelPsvr2Bridge.exe" LogicalName="Trilex.Psvr2.PreSequelPsvr2Bridge.exe"/>
     <EmbeddedResource Include="../../artifacts/psvr2-upstream/PSVR2TK-win64-Windows.zip" LogicalName="Trilex.Psvr2.driver.zip" Condition="Exists('../../artifacts/psvr2-upstream/PSVR2TK-win64-Windows.zip')"/>
     <EmbeddedResource Include="../../artifacts/psvr2-upstream/PSVR2Toolkit.UnitySetup-Windows.zip" LogicalName="Trilex.Psvr2.unitysetup.zip" Condition="Exists('../../artifacts/psvr2-upstream/PSVR2Toolkit.UnitySetup-Windows.zip')"/>
   </ItemGroup>

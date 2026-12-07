@@ -32,7 +32,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     private readonly HttpClient http=CatalogService.CreateHttpClient();
     private readonly CatalogService catalogs;
     private readonly TransactionInstaller installer;
-    private static IGameAdapter? AdapterFor(string id) => id switch {"singularity"=>new SingularityGameAdapter(),"darkness2"=>new Darkness2GameAdapter(),"wonderlands"=>new WonderlandsGameAdapter(),"rapture"=>new RaptureGameAdapter(),Borderlands3Runtime.GameId=>new Borderlands3GameAdapter(),_=>null};
+    private static IGameAdapter? AdapterFor(string id) => id switch {"singularity"=>new SingularityGameAdapter(),"darkness2"=>new Darkness2GameAdapter(),"wonderlands"=>new WonderlandsGameAdapter(),"rapture"=>new RaptureGameAdapter(),Borderlands3Runtime.GameId=>new Borderlands3GameAdapter(),PreSequelRuntime.GameId=>new PreSequelGameAdapter(),_=>null};
     private IGameAdapter adapter=>AdapterFor(gameId)??throw new InvalidOperationException("Unsupported game: "+gameId);
     private Catalog catalog;
     private string gameId="singularity";
@@ -170,6 +170,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     public string WonderlandsTile=>tiles.GetValueOrDefault("wonderlands","");
     public string Borderlands3Tile=>tiles.GetValueOrDefault(Borderlands3Runtime.GameId,"");
     public string RaptureTile=>tiles.GetValueOrDefault("rapture","");
+    public string PreSequelTile=>tiles.GetValueOrDefault(PreSequelRuntime.GameId,"");
     private string installerUpdate="";private string? installerUpdatePage;
     public string InstallerUpdateText{get=>installerUpdate;private set{installerUpdate=value;Changed();Changed(nameof(InstallerUpdateVisibility));}}
     public Visibility InstallerUpdateVisibility=>installerUpdate.Length>0?Visibility.Visible:Visibility.Collapsed;
@@ -253,7 +254,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
             catch(Exception e)when(e is IOException or UnauthorizedAccessException or InvalidDataException){Log("Library scan "+game.Id+": "+e.Message);tile=V(latest);}
             tiles[game.Id]=tile;
         }
-        Changed(nameof(SingularityTile));Changed(nameof(DarknessTile));Changed(nameof(WonderlandsTile));Changed(nameof(RaptureTile));Changed(nameof(Borderlands3Tile));
+        Changed(nameof(SingularityTile));Changed(nameof(DarknessTile));Changed(nameof(WonderlandsTile));Changed(nameof(RaptureTile));Changed(nameof(Borderlands3Tile));Changed(nameof(PreSequelTile));
     }
     private async Task AutoVerify(CancellationToken ct)
     {
@@ -286,8 +287,17 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     public async Task AfterInstall(CancellationToken ct)
     {
         if(manualExport)return;
-        await AutoVerify(ct);await ScanLibrary(ct);
+        await AutoVerify(ct);
         await ConfigurePsvr2(ct);
+        // Answering "No" to PSVR2 changes nothing on screen and the library scan takes a while:
+        // say what is happening, then say clearly that the installation is over.
+        var summary=Activity;
+        Activity=summary+"\n"+L["Finishing"];
+        await ScanLibrary(ct);
+        var next=L["FinishedNext"]+(gameId==PreSequelRuntime.GameId?"\n"+L["FinishedPreSequel"]:"");
+        Activity=L["Finished"]+" "+next.Replace("\n"," ")+"\n"+summary;
+        Log("Installation finished");
+        MessageBox.Show(Application.Current.MainWindow,L["Finished"]+"\n\n"+next,"Trilex Mod Installer",MessageBoxButton.OK,MessageBoxImage.Information);
     }
     public async Task ConfigurePsvr2(CancellationToken ct) => await Psvr2Action(ct, (status, clients) => Psvr2ToolkitSetup.Offer(http, Home, ui=="pl", Offline, status, clients, ct));
     public async Task CalibratePsvr2(CancellationToken ct) => await Psvr2Action(ct, (status, clients) => Psvr2ToolkitSetup.Calibrate(http, Home, ui=="pl", Offline, status, clients, ct));
@@ -357,7 +367,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
             }
             consent=new(location.Root,location.ExeHash!);
         }
-        var prerequisites=IsWonderlands||IsRapture||gameId==Borderlands3Runtime.GameId||ManualExport?new PrerequisiteResult(true,"Bundled static-CRT proxy; target prerequisites documented in README"):WindowsPrerequisites.Inspect();
+        var prerequisites=IsWonderlands||IsRapture||gameId==Borderlands3Runtime.GameId||ManualExport?new PrerequisiteResult(true,"Bundled static-CRT proxy; target prerequisites documented in README"):WindowsPrerequisites.Inspect(gameId==PreSequelRuntime.GameId?["msvcp140_2.dll"]:[]);
         if(!prerequisites.Present)throw new InvalidOperationException(prerequisites.Detail+"\nMicrosoft Visual C++ v14 x86: "+WindowsPrerequisites.VisualCppX86Url+(ui=="pl"?"\nZainstaluj wymagany pakiet Microsoft i ponów sprawdzanie.":"\nInstall the Microsoft prerequisite, then review again."));
         var selected=Modules.Where(x=>x.Selected).Select(x=>x.Manifest.Id).ToList();
         var choices=new InstallChoices(IsSingularity?text:selected.Contains("polish-text")?"pl":"en",IsSingularity?voice:"en",ui,selected);
@@ -421,6 +431,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         if(LocalExtractorTools.Required(plan.Modules))ReviewText+="\n\n"+(ui=="pl"?"Zasoby Centuriona powstaną z własnej kopii gry. Pełny ZIP zawiera zweryfikowany UE Viewer w folderze tools; nie wymaga pobierania z gildor.org ani pobierania modeli gry.":"Centurion assets are generated from your own game. The complete ZIP includes a verified UE Viewer in its tools folder; no gildor.org download or game-model download is needed.");
         var fanContent=plan.Modules.Where(m=>!m.RightsVerified&&m.PublisherReview is not null).ToList();
         if(fanContent.Count>0)ReviewText+="\n\n"+(ui=="pl"?"Fanowskie dodatki zatwierdzone do paczki przez Trilexa. Prawa osób trzecich pozostają zastrzeżone; to nie jest potwierdzenie licencji ani poparcia wydawcy gry.":"Fan-made additions approved for this package by Trilex. Third-party rights remain reserved; this is not verification of licenses or endorsement by the game publisher.")+"\n"+string.Join("\n",fanContent.Select(m=>m.Label(ui)+": "+m.PublisherReview!.Notice));
+        if(gameId==PreSequelRuntime.GameId&&!ManualExport)ReviewText+="\n\n"+(ui=="pl"?"Instalator ustawi w WillowEngine.ini gry rozdzielczość stereo 5008×2816 i wyłączy kilka efektów; odinstalowanie przywróci poprzednie wartości. Wymagany SteamVR.":"The installer sets the 5008×2816 stereo render size and turns off a few effects in the game's WillowEngine.ini; uninstalling restores the previous values. SteamVR is required.");
         if(ManualExport)ReviewText+="\n\n"+L["ManualHint"];
         showReview=true;Changed(nameof(ReviewVisibility));Changed(nameof(CanInstall));Activity=L["ReviewHint"]; Log(ManualExport?"Manual export ready; awaiting destination confirmation":"Selection validated; ready to install");
     }
@@ -493,8 +504,15 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
             Activity=L["ExportDone"]+"\n"+exported;Percent=100;Log("Manual export complete: "+exported+"; source game unchanged");
             return;
         }
+        if(chosen.GameId==PreSequelRuntime.GameId)PreSequelUserSettings.RequireGameConfig(Documents);
         var result=await Task.Run(async()=>repair?await installer.RepairAsync(chosen,packages,progress,ct,Confirm):await installer.InstallAsync(chosen,packages,progress,ct,confirmMismatch:Confirm),ct);
         Log("Verify installed files");var failures=await Task.Run(()=>installer.Verify(chosen.Root),ct);if(failures.Count>0)throw new IOException("Post-install verification failed: "+string.Join(", ",failures));
+        if(chosen.GameId==PreSequelRuntime.GameId)
+        {
+            PreSequelUserSettings.Apply(Documents,LocalData);
+            var seeded=PreSequelUserSettings.SeedVrSettings(LocalData);
+            Log("Pre-Sequel game settings applied; starting VR options "+(seeded?"written":"kept"));
+        }
         var exceptions=result.ReconstructionWarnings??[];
         Activity=CompletionText(result)+"\n"+RuntimeStatus(result.ExecutableConsent is not null);
         Percent=100;Log(exceptions.Count==0?"Install verified "+result.Version:"Install completed with user-approved reconstruction exceptions: "+exceptions.Count);
@@ -552,7 +570,10 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         Activity=VerificationText(failures,receipt)+(receipt is null?"":"\n"+RuntimeStatus(receipt.ExecutableConsent is not null));
     }
     public async Task Recover(CancellationToken ct){await Task.Run(()=>installer.Recover(root),ct);Activity=L["Restored"];}
-    public async Task Uninstall(CancellationToken ct){var kept=await Task.Run(()=>installer.Uninstall(root,ct),ct);
+    private static string Documents=>Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    private static string LocalData=>Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    public async Task Uninstall(CancellationToken ct){var owner=SafeReceipt(root)?.GameId;var kept=await Task.Run(()=>installer.Uninstall(root,ct),ct);
+        if(owner==PreSequelRuntime.GameId)PreSequelUserSettings.Restore(Documents,LocalData);
         if(kept.Count>0)Log("Uninstall left files changed outside the installer in place: "+string.Join(", ",kept));
         Activity=L["Restored"]+(kept.Count==0?"":"\n"+L["KeptExternal"]+" "+kept.Count);plan=null;needsRepair=false;Changed(nameof(CanInstall));RefreshActions();await ScanLibrary(ct);}
     public async Task Update(CancellationToken ct)

@@ -6,8 +6,8 @@ public static class WindowsPrerequisites
 {
     public const string VisualCppX86Url="https://aka.ms/vc14/vc_redist.x86.exe";
     public const string VisualCppX64Url="https://aka.ms/vc14/vc_redist.x64.exe";
-    public static PrerequisiteResult Inspect()=>InspectDirectory(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86));
-    public static PrerequisiteResult InspectDirectory(string directory)=>InspectFiles(directory,false,["vcruntime140.dll","msvcp140.dll"]);
+    public static PrerequisiteResult Inspect(params string[] alsoRequired)=>InspectDirectory(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86),alsoRequired);
+    public static PrerequisiteResult InspectDirectory(string directory,params string[] alsoRequired)=>InspectFiles(directory,false,["vcruntime140.dll","msvcp140.dll",..alsoRequired]);
     // Exact imports of the accepted PE32+ trigger helper, separate from UE3 x86.
     public static PrerequisiteResult InspectTriggerHelper()=>InspectTriggerDirectory(Environment.GetFolderPath(Environment.SpecialFolder.System));
     public static PrerequisiteResult InspectTriggerDirectory(string directory)=>InspectFiles(directory,true,["vcruntime140.dll","vcruntime140_1.dll"]);

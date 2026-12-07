@@ -22,12 +22,14 @@ internal static class Psvr2ClientSetup
         {
             [Psvr2ClientRuntime.Loader]=loader,[Psvr2ClientRuntime.DarknessLoader]=loader,
             [Psvr2ClientRuntime.DarknessBridge]=Resource("Darkness2Psvr2Bridge.exe","9C2C3F69AD107DB5F2BE886D8F749DAC9AB1756A320EF8CF9056F87A84841697"),
+            [Psvr2ClientRuntime.PreSequelLoader]=loader,
+            [Psvr2ClientRuntime.PreSequelBridge]=Resource("PreSequelPsvr2Bridge.exe","FB45D77945DE77D6C8D9BDDF84796CFF4706525D7FBD7DE1732DEE7F20F0A443"),
             [Psvr2ClientRuntime.Notice]=System.Text.Encoding.UTF8.GetBytes(FileNotice)
         };
     }
     internal static void RequireIdle()
     {
-        foreach(var name in new[]{"DarknessII","Singularity","Wonderlands","Wonderlands-Win64-Shipping","Darkness2Psvr2Bridge","SingularityPsvr2Bridge"})
+        foreach(var name in new[]{"DarknessII","Singularity","Wonderlands","Wonderlands-Win64-Shipping","Darkness2Psvr2Bridge","SingularityPsvr2Bridge","BorderlandsPreSequel","PreSequelPsvr2Bridge"})
         {
             var processes=Process.GetProcessesByName(name);
             try {if(processes.Length>0)throw new IOException("Close the game / PSVR2 bridge before installing clients: "+name);}
@@ -42,8 +44,8 @@ internal static class Psvr2ClientSetup
         var root=Paths.Safe(destination,"psvr2-clients");
         foreach(var (path,bytes) in Payload())Paths.AtomicBytes(Paths.Safe(root,path),bytes);
         File.WriteAllText(Paths.Safe(root,"README.txt"),
-            "Optional PSVR2 clients (no driver installation). Close all three games and their PSVR2 bridges. Back up matching existing files first.\n"+
-            "Copy the CONTENTS of this directory's Trilex and Darkness2VR folders to %LOCALAPPDATA%, preserving subfolders. These clients are shared; keep them if another Trilex mod uses them.\n"+
+            "Optional PSVR2 clients (no driver installation). Close the games and their PSVR2 bridges. Back up matching existing files first.\n"+
+            "Copy the CONTENTS of this directory (Trilex, Darkness2VR and PreSequelVR folders) to %LOCALAPPDATA%, preserving subfolders. These clients are shared; keep them if another Trilex mod uses them.\n"+
             "For Wonderlands set [Haptics] ToolkitLoader in the game's WonderlandsVR.ini to your actual %LOCALAPPDATA%\\Trilex\\PSVR2Toolkit\\capi\\psvr2_toolkit_capi_loader.dll (expand the variable to the full path).\n"+
             "The PSVR2 Toolkit SteamVR driver and successful eye calibration are still required. Use the installer's PSVR2 Toolkit button or upstream installation instructions.\n");
     }
@@ -55,6 +57,7 @@ Darkness2VR bridge: Trilex / letsgosportsteam, MIT; adapted from
 KHARVOX, Copyright (c) 2026 CactusVRStudios, MIT.
 https://github.com/CactusVRStudios/KHARVOX
 https://github.com/trilex07/thedarkness2vr
+PreSequelVR bridge: Trilex, MIT; adapted from the Darkness2VR bridge above.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

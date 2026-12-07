@@ -95,6 +95,10 @@ public static class PlanBuilder
         if(game.Id=="wonderlands" && (game.Adapter!="WonderlandsGameAdapter" || game.SteamAppId!="1286680" || game.Executable!="OakGame/Binaries/Win64/Wonderlands.exe" || game.Modules.Count(m=>m.Required)!=1 || game.ExeSha256.Count==0 || game.ExeSha256.Any(h=>!ValidHash(h))))throw new InvalidDataException("Invalid Wonderlands manifest");
         if(game.Id=="rapture" && game.State is ("stable" or "preview") && (game.Adapter!="RaptureGameAdapter" || game.SteamAppId!="417880" || game.Executable!="Bin64/Rapture_Release.exe" ||
             game.Modules.Count(m=>m.Required)!=1 || game.ExeSha256.Count==0 || game.ExeSha256.Any(h=>!ValidHash(h))))throw new InvalidDataException("Invalid Rapture manifest");
+        if(game.Id==PreSequelRuntime.GameId && game.State is ("stable" or "preview") &&
+            (game.Adapter!="PreSequelGameAdapter" || game.SteamAppId!=PreSequelRuntime.SteamAppId || game.Executable!=PreSequelRuntime.Executable ||
+             game.Modules.Count(m=>m.Required)!=1 || game.ExeSha256.Count==0 || game.ExeSha256.Any(h=>!ValidHash(h))))
+            throw new InvalidDataException("Invalid Pre-Sequel manifest");
         if(game.Id==Borderlands3Runtime.GameId &&
             (game.Adapter!="Borderlands3GameAdapter" || game.SteamAppId!="397540" ||
              game.Executable!=Borderlands3Runtime.Executable || game.ExeSha256.Count==0 ||
@@ -120,6 +124,7 @@ public static class PlanBuilder
                     _ => wonderlandsTarget || borderlandsTarget
                 })throw new InvalidDataException("Target belongs to another game");
                 if((game.Id=="rapture")!=Paths.RaptureTarget(target))throw new InvalidDataException("Target belongs to another game");
+                if((game.Id==PreSequelRuntime.GameId)!=PreSequelRuntime.Target(target))throw new InvalidDataException("Target belongs to another game");
                 if((game.Id=="darkness2")!=darknessTarget)throw new InvalidDataException("Target belongs to another game");
                 if(game.Id=="darkness2" && Paths.DarknessTextTarget(target) && (m.Id is not ("polish-text" or "darkness-menu") || f.Kind!="recipe"))
                     throw new InvalidDataException("Darkness II language cache requires a local recipe");
@@ -164,6 +169,7 @@ public static class PlanBuilder
         result=LocalSources.BindCurrentSystem(result);
         result=Psvr2ClientRuntime.Configure(game.Id,result,Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         if(game.Id==Borderlands3Runtime.GameId)result=Borderlands3Runtime.Configure(result,location.Root);
+        if(game.Id==PreSequelRuntime.GameId)result=PreSequelRuntime.Configure(result,location.Root);
         var paths=result.SelectMany(x=>x.Files).Where(x=>x.Kind!="ini").Select(x=>x.Path).ToList();
         if(paths.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=paths.Count)throw new InvalidDataException("Two modules own the same target");
         return new(game.Id,game.Modules.First(x=>x.Required).Version,location.Root,location.ExeHash,choices,result,game.Executable,verified?null:consent);

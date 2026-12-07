@@ -43,6 +43,43 @@ try
         Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",profile,archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,manualFiles=manual.Files.Count,restore="byte-exact",gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
         Console.WriteLine("PASS actual signed Wonderlands package: managed install, manual export equality, verify and exact restore");
     }
+    else if(args is ["exercise-presequel",var tpsCatalog,var tpsKey,var tpsBundle,var tpsEngine,var tpsDirectory])
+    {
+        // Actual signed package into a synthetic x86 game folder, plus the settings step on a copy of an engine config.
+        var exercise=Path.GetFullPath(tpsDirectory);if(Directory.Exists(exercise))throw new IOException("Use a fresh fixture directory");
+        var gameRoot=Path.Combine(exercise,"game");Directory.CreateDirectory(Paths.Safe(gameRoot,"WillowGame"));
+        var exe=Paths.Safe(gameRoot,PreSequelRuntime.Executable);Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+        var bytes=new byte[256];
+        using(var memory=new MemoryStream(bytes))using(var writer=new BinaryWriter(memory)){writer.Write((ushort)0x5a4d);memory.Position=60;writer.Write(128);memory.Position=128;writer.Write(0x4550);writer.Write((ushort)0x14c);memory.Position=152;writer.Write((ushort)0x10b);}
+        File.WriteAllBytes(exe,bytes);
+        using var http=new HttpClient();var game=new CatalogService(http,File.ReadAllText(tpsKey)).Verify(File.ReadAllBytes(tpsCatalog)).Games.Single(g=>g.Id==PreSequelRuntime.GameId);
+        var location=new PreSequelGameAdapter().Validate(gameRoot,game);
+        var plan=PlanBuilder.Build(game,location,new("en","en","en",[]),new(gameRoot,location.ExeHash!));
+        var archives=plan.Modules.ToDictionary(m=>m.Id,m=>BundleSource.ArchiveAt(tpsBundle,m,game.Id)??throw new IOException("Missing bundled package"));
+        var installer=new TransactionInstaller(Path.Combine(exercise,"state"),new FixtureGuard(gameRoot));
+        var receipt=await installer.InstallAsync(plan,archives,null,default);if(installer.Verify(gameRoot).Count>0)throw new IOException("Installed fixture differs");
+        // Read the profile the way the mod does, then apply the mod's own rules to what it points at.
+        var profile=Paths.Safe(gameRoot,PreSequelRuntime.Profile);
+        string Read(string key){var value=new System.Text.StringBuilder(1024);NativeProfile.GetPrivateProfileString("Diagnostics",key,"",value,value.Capacity,profile);return value.ToString();}
+        var directory=Read("NativeMonoXrDirectory");var ownership=Read("NativeMonoXrOwnership");var loader=Read("NativeMonoXrLoader");var manifest=Read("NativeMonoXrManifest");
+        var entries=Directory.GetFileSystemEntries(directory);
+        if(entries.Length!=1||Path.GetFileName(entries[0])!=".tps-xr-owned.txt"||File.ReadAllText(entries[0])!=ownership||ownership.Length!=32)throw new IOException("XR directory would be refused");
+        if(!File.Exists(loader)||Path.GetFileName(loader)!="openxr_loader.dll"||!File.Exists(manifest)||Read("NativeMonoXr")!="1")throw new IOException("OpenXR profile paths would be refused");
+        var export=ManualExporter.Export(plan,archives,Path.Combine(exercise,"manual"),installer,null,default);
+        var documents=Path.Combine(exercise,"documents");var local=Path.Combine(exercise,"local");
+        var config=PreSequelUserSettings.EngineConfig(documents);Directory.CreateDirectory(Path.GetDirectoryName(config)!);File.Copy(tpsEngine,config);
+        var original=File.ReadAllBytes(config);
+        PreSequelUserSettings.Apply(documents,local);var applied=File.ReadAllText(config,System.Text.Encoding.Latin1);
+        File.Copy(config,Path.Combine(exercise,"WillowEngine.applied.ini"));
+        PreSequelUserSettings.SeedVrSettings(local);
+        PreSequelUserSettings.Restore(documents,local);
+        if(!File.ReadAllBytes(config).SequenceEqual(original))throw new IOException("Engine config restore differs");
+        File.Copy(profile,Path.Combine(exercise,"PreSequelVR.installed.ini"));
+        installer.Uninstall(gameRoot,default);
+        if(receipt.Files.Any(f=>File.Exists(Paths.Safe(gameRoot,f.Path))))throw new IOException("Uninstall left files behind");
+        Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,runtimeManifest=manifest,engineLines=applied.Split('\n').Length,engineRestore="byte-exact",gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
+        Console.WriteLine("PASS signed Pre-Sequel package: install, mod-side profile checks, manual export, settings apply/restore and uninstall");
+    }
     else if(args is ["keygen",var privatePath,var publicPath])
     {
         if(File.Exists(privatePath)||File.Exists(publicPath))throw new IOException("Refusing key overwrite");
@@ -238,6 +275,12 @@ try
     else throw new ArgumentException("Commands: require-idle ROOT | install-managed SIGNED PUBLIC GAME ROOT BUNDLE STATE LANGUAGE [DARKNESS_PNG_ZIP] | exercise-darkness SIGNED PUBLIC BUNDLE ORIGINALS artifacts/FRESH_FIXTURE | verify-darkness-textures ZIP | prepare-audio-tools | keygen PRIVATE.pem PUBLIC.pem | sign CATALOG.json PRIVATE.pem OUTPUT.json | verify SIGNED.json PUBLIC.pem | pack MODULE.json STAGE OUTPUT.zip | exercise MODULE.json ARCHIVE.zip artifacts/FRESH_FIXTURE | verify-recipes MODULE.json STAGE ORIGINALS artifacts/FRESH_OUTPUT");
 }
 catch(Exception e){Console.Error.WriteLine(e.GetType().Name+": "+e.Message);Environment.ExitCode=1;}
+
+static class NativeProfile
+{
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,EntryPoint="GetPrivateProfileStringW")]
+    public static extern uint GetPrivateProfileString(string section,string key,string fallback,System.Text.StringBuilder value,int size,string path);
+}
 
 sealed class FixtureGuard(string root):IProcessGuard
 {

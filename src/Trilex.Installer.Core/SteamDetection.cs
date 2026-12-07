@@ -91,6 +91,13 @@ public sealed class WonderlandsGameAdapter(string? epicManifests = null) : Steam
     public override string Id=>"wonderlands";
 }
 
+// Borderlands: The Pre-Sequel (Steam 261640, UE3 x86). PreSequelVR is a d3d9 proxy in Binaries/Win32.
+public sealed class PreSequelGameAdapter : SteamGameAdapter
+{
+    public override string Id=>PreSequelRuntime.GameId;
+    protected override string DataDirectory=>"WillowGame";
+}
+
 // Everybody's Gone to the Rapture (Steam 417880, CryEngine x64). RaptureVR is a dinput8 proxy in Bin64.
 public sealed class RaptureGameAdapter : SteamGameAdapter
 {

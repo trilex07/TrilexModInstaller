@@ -97,13 +97,15 @@ the main menu and pause menu. Select it with the right-hand pointer and trigger.
 | Shoot / aim down sights | R2 / hold R1 with the hand in front | Right trigger / hold right grip with the hand in front |
 | Action skill | L2 | Left trigger |
 | Support grip / reload grip | L1 near the gun | Left grip near the gun |
-| Jump / crouch | Cross / Circle | A / B |
+| Jump | Cross | A |
+| Crouch / slide | Right stick down | Same |
 | Interact / eject magazine | Square | X |
 | Melee | Triangle | Y |
-| Switch weapons | Reach behind the right shoulder (no button) | Same |
+| Next weapon | Tap Circle, or reach behind the right shoulder | Tap B, or reach behind the right shoulder |
+| Fire mode | Right stick up | Same |
 | Grenade | Hand on the belt marker, hold L1, swing forward and release | Same with the left grip |
 | D-pad wheel (backpack, map) | Hold R3 | Hold right stick click |
-| Weapon wheel | Double-click R3 | Double-click right stick |
+| Weapon wheel | Hold Circle (or double-click R3) | Hold B (or double-click right stick) |
 | Backpack (ECHO menu) / pause | D-pad wheel | Tap / hold the left Menu button |
 | Recenter | Press both stick clicks together | Same |
 

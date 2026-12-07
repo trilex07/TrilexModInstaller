@@ -10,15 +10,16 @@ Extract the whole ZIP and run `TrilexModInstaller.exe`. Choose a game, then sele
 
 ## Borderlands 3 VR update · December 7, 2026
 
-Installer **1.1.7** (also 1.1.6), signed catalog **1.1.59** (DLSS catalog **1.1.60**). Select **Borderlands 3 VR → Update**. Fixes from player reports:
+Installer **1.1.12**, signed catalog **1.1.69** (DLSS catalogs **1.1.70–1.1.72**). Select **Borderlands 3 VR → Update**. Fixes from player reports:
 
+- **New weapon controls** (update 2026-12-07d): tap B (Quest) / Circle (PS VR2) for the next weapon, hold it for the weapon wheel; crouch moved to the right stick down. The Controls page in VR Settings shows the new layout.
 - **Sound follows your head** (update 2026-12-07b): the game's audio listener now turns with your head on foot, so sounds no longer seem to come from behind after you turn your head.
 - **Empty gun:** with manual reloading on, hold the trigger on an empty gun for about half a second and the reload finishes by itself.
 - **Backpack and pause on Meta Quest:** tap the left Menu button for the ECHO menu (inventory, skills, map), hold it for pause.
 - **View and walking direction drifting apart:** recenter now fully resets the direction, a lasting mismatch is repaired automatically, and the view recenters when you put the headset back on.
 - **DLSS message:** says why DLSS is unavailable instead of "not compiled".
 
-Checked in the OpenXR simulator; headset testing is by players. [Release notes](https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.7) · [Borderlands 3 VR controls](docs/VR-CONTROLS.md#borderlands-3-vr).
+Checked in the OpenXR simulator; headset testing is by players. [Release notes](https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.12) · [Borderlands 3 VR controls](docs/VR-CONTROLS.md#borderlands-3-vr).
 
 ## Borderlands: The Pre-Sequel VR (preview) · December 7, 2026
 

@@ -1,0 +1,6 @@
+755aea319705cdeffe99537b3c593336484e97b98cdc8abde463428afe3850ef *borderlands3-vr-epic-20261207-nodlss.zip
+711933996692584ee605949f8042d71c0c3f7e65e5294e3fb172c7182b6976ea *borderlands3-vr-epic-20261207.zip
+d46d73f8c2000a39adb9fe16ebca46c6c29b6da8f07279e1ceb5dfcce5c725ab *borderlands3-vr-steam-20261207-nodlss.zip
+ed1da118eac693fdc66bc701431f1c1f26bffc40c54a502eb79ec26f14db6a6f *borderlands3-vr-steam-20261207.zip
+8a2e41cb0d5c47db266cf69199a716a6ea2cab30587f0c58589c1554aa9c3bf9 *catalog-1.1.55.signed.json
+7e1adc118c53e68e07abc8da1e9f4d25dbbce3435729c0fe3369cfb032a93225 *catalog-c2-1.1.56.signed.json

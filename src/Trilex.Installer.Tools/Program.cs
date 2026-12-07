@@ -126,6 +126,17 @@ try
         using var http=new HttpClient();new CatalogService(http,key.ExportSubjectPublicKeyInfoPem()).Verify(bytes);
         Paths.AtomicBytes(signedOutput,bytes);Console.WriteLine(Paths.Hash(signedOutput));
     }
+    else if(args is ["sign-update",var updatePath,var updateKey,var updateOutput])
+    {
+        var payload=File.ReadAllBytes(updatePath);var manifest=Json.Read<InstallerUpdateManifest>(updatePath);
+        InstallerUpdate.Validate(manifest);
+        using var key=ECDsa.Create();key.ImportFromPem(File.ReadAllText(updateKey));
+        if(key.KeySize!=256)throw new InvalidDataException("P256 key required");
+        var envelope=new SignedEnvelope("ECDSA-P256-SHA256-P1363",Convert.ToBase64String(payload),Convert.ToBase64String(key.SignData(payload,HashAlgorithmName.SHA256,DSASignatureFormat.IeeeP1363FixedFieldConcatenation)));
+        var bytes=JsonSerializer.SerializeToUtf8Bytes(envelope,Json.Options);
+        InstallerUpdate.Verify(bytes,key.ExportSubjectPublicKeyInfoPem(),new Version(0,0,0),Version.Parse(manifest.Version));
+        Paths.AtomicBytes(updateOutput,bytes);Console.WriteLine(Paths.Hash(updateOutput));
+    }
     else if(args is ["verify",var signedPath,var verifyKey])
     {
         using var http=new HttpClient();var catalog=new CatalogService(http,File.ReadAllText(verifyKey)).Verify(File.ReadAllBytes(signedPath));Console.WriteLine("Verified catalog "+catalog.Version);

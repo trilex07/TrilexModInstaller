@@ -55,6 +55,23 @@ public partial class App : Application
             try{new WindowsProcessGuard().RequireIdle(gameRoot);File.WriteAllText(receipt,"PASS: actual Windows Singularity-process guard permits idle installation; no game writes");Shutdown(0);}
             catch(Exception ex){File.WriteAllText(receipt,ex.ToString());Shutdown(1);}return;
         }
+        // Headless check and replacement of this EXE, without restart: --self-update-smoke <result file>.
+        if(e.Args is ["--self-update-smoke",var updateResult])
+        {
+            ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            try
+            {
+                using var vm=new InstallerViewModel();
+                await vm.RefreshGuidedLibrary(default);vm.RefreshUpdateStatus();
+                var before=vm.InstallerVersionText+" | "+vm.UpdateStatus;
+                await vm.SelfUpdate(Environment.ProcessPath!,default);
+                File.WriteAllText(updateResult,before+" | applied="+vm.UpdateApplied);
+                Shutdown(0);
+            }
+            catch(Exception ex){File.WriteAllText(updateResult,ex.ToString());Shutdown(1);}
+            return;
+        }
+        if(Environment.ProcessPath is { } self)Trilex.Installer.Core.InstallerUpdate.Cleanup(self);
         DispatcherUnhandledException+=(s,a)=>{MessageBox.Show(a.Exception.Message,"Trilex Mod Installer",MessageBoxButton.OK,MessageBoxImage.Error);a.Handled=true;};
         var marker=Path.Combine(AppContext.BaseDirectory,"manual-kit.json");
         try { new GuidedWindow(File.Exists(marker)?Trilex.Installer.Core.Json.Read<ManualKit>(marker):null).Show(); }

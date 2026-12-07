@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -33,9 +34,24 @@ public partial class GuidedWindow : Window
         {
             PopulateLibrary();
             Navigate(Page.Games);
-            Loaded += async (_,_) => {await vm.Run(vm.RefreshGuidedLibrary);PopulateLibrary();};
+            Loaded += async (_,_) => {await vm.Run(vm.RefreshGuidedLibrary);vm.RefreshUpdateStatus();PopulateLibrary();};
         }
+        // A manual kit is tied to the files beside it, so it is not updated in place.
+        if (kit != null) UpdateArea.Visibility = Visibility.Collapsed;
         Closing += (_,e) => { if(vm.Busy){vm.Cancel();e.Cancel=true;} else vm.Dispose(); };
+    }
+
+    private async void Update_Click(object sender,RoutedEventArgs e)
+    {
+        var executable=Environment.ProcessPath;
+        if(executable==null||vm.Busy||vm.AvailableUpdate==null)return;
+        if(MessageBox.Show(this,$"Download version {vm.AvailableUpdate.ToString(3)} (about 190 MB) and restart the installer?",
+            "Trilex Mod Installer",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        Feedback.Visibility=Visibility.Visible;
+        await vm.Run(ct=>vm.SelfUpdate(executable,ct));
+        if(!vm.UpdateApplied)return;
+        Process.Start(new ProcessStartInfo(executable){UseShellExecute=true});
+        Close();
     }
 
     private void PopulateLibrary()

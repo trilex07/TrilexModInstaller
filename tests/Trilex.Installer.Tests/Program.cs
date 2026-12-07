@@ -1102,6 +1102,43 @@ await Test("Trepang2 x64 adapter, catalog channel 3, DX12/DX11 launch, export an
     Assert(Paths.Same(SteamRoots.FindCover([hashSteam],"1164940"),hashHero));
     Assert(Paths.Same(SteamRoots.FindCover([headerSteam],"1164940"),hashHeader));
 });
+await Test("Installer self-update: signed manifest, verified download, swap with rollback",async()=>{
+    var f=Fixture();using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);var pem=key.ExportSubjectPublicKeyInfoPem();
+    var package=Path.Combine(f.Root,"package.zip");
+    using(var zip=System.IO.Compression.ZipFile.Open(package,System.IO.Compression.ZipArchiveMode.Create))
+        foreach(var (name,text) in new[]{("TrilexModInstaller.exe","new exe"),("catalog.signed.json","new catalog"),("LICENSE","new licence")})
+        {using var writer=new StreamWriter(zip.CreateEntry(name).Open());writer.Write(text);}
+    var bytes=File.ReadAllBytes(package);
+    var url="https://github.com/trilex07/TrilexModInstaller/releases/download/installer-9.0.0/TrilexModInstaller-win-x64.zip";
+    var manifest=new InstallerUpdateManifest(1,"9.0.0",url,bytes.Length,Paths.Hash(package));
+    byte[] Sign(InstallerUpdateManifest m,ECDsa k){var p=JsonSerializer.SerializeToUtf8Bytes(m,Json.Options);return JsonSerializer.SerializeToUtf8Bytes(new SignedEnvelope("ECDSA-P256-SHA256-P1363",Convert.ToBase64String(p),Convert.ToBase64String(k.SignData(p,HashAlgorithmName.SHA256,DSASignatureFormat.IeeeP1363FixedFieldConcatenation))),Json.Options);}
+    void Refused(Action action){try{action();}catch(Exception e)when(e is CryptographicException or InvalidDataException){return;}Assert(false,"update accepted");}
+    var good=Sign(manifest,key);var current=new Version(1,1,10);var released=new Version(9,0,0);
+    Assert(InstallerUpdate.Verify(good,pem,current,released).Sha256==manifest.Sha256);
+    using var other=ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    Refused(()=>InstallerUpdate.Verify(Sign(manifest,other),pem,current,released));
+    Refused(()=>InstallerUpdate.Verify(good,pem,released,released));
+    Refused(()=>InstallerUpdate.Verify(good,pem,current,new Version(9,0,1)));
+    Refused(()=>InstallerUpdate.Verify(Sign(manifest with{DownloadUrl="https://example.com/a.zip"},key),pem,current,released));
+    var downloaded=Path.Combine(f.Root,"download","u.zip");
+    using(var http=new HttpClient(new FakeHttp(bytes)))await InstallerUpdate.DownloadAsync(http,manifest,downloaded,null,default);
+    Assert(Paths.Same(Paths.Hash(downloaded),manifest.Sha256));
+    var wrong=false;
+    using(var http=new HttpClient(new FakeHttp(bytes)))
+        try{await InstallerUpdate.DownloadAsync(http,manifest with{Sha256=new string('0',64)},downloaded,null,default);}catch(InvalidDataException){wrong=true;}
+    Assert(wrong,"wrong hash accepted");
+    var home=Path.Combine(f.Root,"app");Directory.CreateDirectory(home);
+    var exe=Path.Combine(home,"Renamed.exe");var side=Path.Combine(home,"catalog.signed.json");
+    File.WriteAllText(exe,"old exe");File.WriteAllText(side,"old catalog");
+    var locked=false;
+    using(new FileStream(exe,FileMode.Open,FileAccess.Read,FileShare.None))
+        try{InstallerUpdate.Apply(package,exe);}catch(Exception e)when(e is IOException or UnauthorizedAccessException){locked=true;}
+    Assert(locked&&File.ReadAllText(exe)=="old exe"&&File.ReadAllText(side)=="old catalog","rollback");
+    InstallerUpdate.Apply(package,exe);
+    Assert(File.ReadAllText(exe)=="new exe"&&File.ReadAllText(side)=="new catalog"&&!File.Exists(Path.Combine(home,"LICENSE")));
+    InstallerUpdate.Cleanup(exe);
+    Assert(Directory.GetFiles(home).Length==2,"leftovers");
+});
 var report=new{time=DateTimeOffset.UtcNow,passed=results.Count-failed,failed,fixtureRoot=testRoot,steamAccess="NONE",results};
 Json.Write(Path.Combine(testRoot,"test-report.json"),report);Console.WriteLine(JsonSerializer.Serialize(new{passed=results.Count-failed,failed,report=Path.Combine(testRoot,"test-report.json")}));Environment.ExitCode=failed==0?0:1;
 

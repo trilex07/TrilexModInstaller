@@ -203,7 +203,8 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     internal async Task RefreshGuidedLibrary(CancellationToken ct)
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        // Several 1 MB catalogs: a 3 s limit was not enough, and the library then kept the shipped one.
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
         try
         {
             await RefreshLatestCatalog(timeout.Token);

@@ -38,34 +38,43 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         LatestReleaseTag=doc.RootElement.TryGetProperty("tag_name",out var tag)?tag.GetString():null;
         LatestReleasePage=doc.RootElement.TryGetProperty("html_url",out var page)&&page.GetString() is string html&&html.StartsWith("https://github.com/"+repository+"/releases/",StringComparison.Ordinal)?html:null;
         var canonical=assets.EnumerateArray().Single(x=>x.GetProperty("name").GetString()=="catalog.signed.json");
-        Task<Catalog> ReadAsset(JsonElement asset)=>FetchAsync(new Uri(asset.GetProperty("browser_download_url").GetString()??throw new InvalidDataException("Missing catalog URL")),ct);
-        var current=await ReadAsset(canonical);
-        // Catalog channel 2 (installer 1.1.6+) and channel 3 (installer 1.1.8+), channel 4
-        // (installer 1.1.11+): newer catalogs
-        // carry targets rejected by older installers; prefer the newest valid channel.
+        async Task<(Catalog Catalog,byte[] Envelope)> ReadAsset(JsonElement asset)
+        {
+            var bytes=await DownloadAsync(new Uri(asset.GetProperty("browser_download_url").GetString()??throw new InvalidDataException("Missing catalog URL")),ct);
+            return (Verify(bytes),bytes);
+        }
+        // Catalog channel 2 (installer 1.1.6+), channel 3 (installer 1.1.8+) and channel 4
+        // (installer 1.1.11+): newer catalogs carry targets rejected by older installers; prefer
+        // the newest valid channel. They are about 1 MB each, so they are downloaded together.
+        var wanted=new List<JsonElement>{canonical};
         foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json", "catalog-c4.signed.json" })
         {
             var channel = assets.EnumerateArray().Where(x => x.GetProperty("name").GetString() == channelName).ToList();
-            if (channel.Count == 1)
-            {
-                var candidate = await ReadAsset(channel[0]);
-                if (Version.TryParse(candidate.Version, out var candidateVersion) &&
-                    Version.TryParse(current.Version, out var currentVersion) &&
-                    candidateVersion > currentVersion)
-                    current = candidate;
-            }
+            if (channel.Count == 1) wanted.Add(channel[0]);
         }
+        var candidates=await Task.WhenAll(wanted.Select(ReadAsset));
+        var current=candidates[0];
+        foreach (var candidate in candidates.Skip(1))
+            if (Version.TryParse(candidate.Catalog.Version, out var candidateVersion) &&
+                Version.TryParse(current.Catalog.Version, out var currentVersion) &&
+                candidateVersion > currentVersion)
+                current = candidate;
         var versioned=assets.EnumerateArray().Select(asset=>
         {
             var match=System.Text.RegularExpressions.Regex.Match(asset.GetProperty("name").GetString()??"", @"^catalog-(\d+\.\d+\.\d+)\.signed\.json$");
             return (asset,version:Version.TryParse(match.Groups[1].Value,out var version)?version:null);
         }).Where(x=>x.version!=null).OrderByDescending(x=>x.version).FirstOrDefault();
-        if(versioned.version is null || !Version.TryParse(current.Version,out var baseline) || versioned.version<=baseline)return current;
-        var newer=await ReadAsset(versioned.asset);
-        if(!Version.TryParse(newer.Version,out var actual) || actual!=versioned.version)throw new InvalidDataException("Versioned catalog name and signed payload disagree");
-        return newer;
+        if(versioned.version is not null && Version.TryParse(current.Catalog.Version,out var baseline) && versioned.version>baseline)
+        {
+            current=await ReadAsset(versioned.asset);
+            if(!Version.TryParse(current.Catalog.Version,out var actual) || actual!=versioned.version)throw new InvalidDataException("Versioned catalog name and signed payload disagree");
+        }
+        // The caller caches this envelope, so it has to be the chosen one.
+        LastVerifiedEnvelope=current.Envelope.ToArray();
+        return current.Catalog;
     }
-    public async Task<Catalog> FetchAsync(Uri url,CancellationToken ct)
+    public async Task<Catalog> FetchAsync(Uri url,CancellationToken ct)=>Verify(await DownloadAsync(url,ct));
+    private async Task<byte[]> DownloadAsync(Uri url,CancellationToken ct)
     {
         ValidateReleaseUrl(url,repository);
         using var response = await ReleaseTransport.SendAsync(http,url,0,ct);
@@ -73,7 +82,7 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         if(response.Content.Headers.ContentLength > MaximumCatalogBytes) throw new InvalidDataException("Catalog too large");
         await using var stream=await response.Content.ReadAsStreamAsync(ct);using var buffer=new MemoryStream();
         var block=new byte[8192];int n;while((n=await stream.ReadAsync(block,ct))>0){if(buffer.Length+n>MaximumCatalogBytes)throw new InvalidDataException("Catalog too large");buffer.Write(block,0,n);}
-        return Verify(buffer.ToArray());
+        return buffer.ToArray();
     }
     public static void ValidateReleaseUrl(Uri url,string repository)
     {

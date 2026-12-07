@@ -1094,6 +1094,8 @@ await Test("Trepang2 x64 adapter, catalog channel 3, DX12/DX11 launch, export an
     var handler=new ReleaseCatalogHttp(c1,c2,c3);using var http=new HttpClient(handler);
     var fetched=await new CatalogService(http,key.ExportSubjectPublicKeyInfoPem()).FetchLatestAsync(default);
     Assert(fetched.Version=="1.1.61"&&fetched.Games.Any(g=>g.Id==Trepang2Runtime.GameId));
+    var cacheCheck=new CatalogService(http,key.ExportSubjectPublicKeyInfoPem());await cacheCheck.FetchLatestAsync(default);
+    Assert(cacheCheck.Verify(cacheCheck.LastVerifiedEnvelope!).Version==fetched.Version,"cached envelope differs from chosen catalog");
     var flatSteam=Path.Combine(f.Root,"steam-flat");var hashSteam=Path.Combine(f.Root,"steam-hash");var headerSteam=Path.Combine(f.Root,"steam-header");
     var flatHero=Path.Combine(flatSteam,"appcache","librarycache","1164940","library_hero.jpg");Directory.CreateDirectory(Path.GetDirectoryName(flatHero)!);File.WriteAllText(flatHero,"flat");
     var hashHero=Path.Combine(hashSteam,"appcache","librarycache","1164940","b4979a2849e39a09005a9be8745d5f565be823b3","library_hero.jpg");Directory.CreateDirectory(Path.GetDirectoryName(hashHero)!);File.WriteAllText(hashHero,"hash");

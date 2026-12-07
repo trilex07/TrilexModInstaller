@@ -1,3 +1,15 @@
+## Release state (2026-12-07)
+
+- Latest release `installer-1.1.8` has three catalog channels: `catalog.signed.json` 1.1.65,
+  `catalog-c2.signed.json` 1.1.66, `catalog-c3.signed.json` 1.1.67. Build the next catalogs from
+  the live ones, number them above the highest live version, and check which release is Latest
+  again right before uploading.
+- Mod source branches with the mission objective arrow (build next mod packages from these):
+  Borderlands3VR `codex/mission-arrow-release-20261207`; TinyTinaWonderlandsVR
+  `codex/mission-arrow-20261207` (Steam) and `codex/mission-arrow-epic-20261207` (Epic).
+- Records: `docs/releases/mission-arrow-20261207c.md` and `mission-arrow-epic-20261207.md` on
+  branch `codex/installer-1.1.6b-bl3-dlss`.
+
 <!-- trilex-toolkit:start -->
 ## Shared Trilex agent toolkit
 

@@ -40,14 +40,19 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         var canonical=assets.EnumerateArray().Single(x=>x.GetProperty("name").GetString()=="catalog.signed.json");
         Task<Catalog> ReadAsset(JsonElement asset)=>FetchAsync(new Uri(asset.GetProperty("browser_download_url").GetString()??throw new InvalidDataException("Missing catalog URL")),ct);
         var current=await ReadAsset(canonical);
-        // Catalog channel 2 (installer 1.1.6+): catalog-c2.signed.json may carry targets installer 1.1.5
-        // rejects (the bundled NVIDIA DLSS runtime for Borderlands 3). 1.1.5 never matches this name and keeps
-        // reading catalog.signed.json / catalog-X.Y.Z; this installer prefers channel 2 when it is newer.
-        var channel2=assets.EnumerateArray().Where(x=>x.GetProperty("name").GetString()=="catalog-c2.signed.json").ToList();
-        if(channel2.Count==1)
+        // Catalog channel 2 (installer 1.1.6+) and channel 3 (installer 1.1.8+): newer catalogs
+        // carry targets rejected by older installers; prefer the newest valid channel.
+        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json" })
         {
-            var c2=await ReadAsset(channel2[0]);
-            if(Version.TryParse(c2.Version,out var c2Version) && Version.TryParse(current.Version,out var canonicalVersion) && c2Version>canonicalVersion)current=c2;
+            var channel = assets.EnumerateArray().Where(x => x.GetProperty("name").GetString() == channelName).ToList();
+            if (channel.Count == 1)
+            {
+                var candidate = await ReadAsset(channel[0]);
+                if (Version.TryParse(candidate.Version, out var candidateVersion) &&
+                    Version.TryParse(current.Version, out var currentVersion) &&
+                    candidateVersion > currentVersion)
+                    current = candidate;
+            }
         }
         var versioned=assets.EnumerateArray().Select(asset=>
         {
@@ -104,6 +109,11 @@ public static class PlanBuilder
              game.Executable!=Borderlands3Runtime.Executable || game.ExeSha256.Count==0 ||
              game.ExeSha256.Any(h=>!ValidHash(h)) || game.Modules.Count(m=>m.Required)!=1))
             throw new InvalidDataException("Invalid Borderlands 3 manifest");
+        if(game.Id==Trepang2Runtime.GameId && game.State is ("stable" or "preview") &&
+            (game.Adapter!="Trepang2GameAdapter" || game.SteamAppId!=Trepang2Runtime.SteamAppId ||
+             game.Executable!=Trepang2Runtime.Executable || game.ExeSha256.Count==0 ||
+             game.ExeSha256.Any(h=>!ValidHash(h)) || game.Modules.Count(m=>m.Required)!=1))
+            throw new InvalidDataException("Invalid Trepang2 manifest");
         foreach(var m in game.Modules)
         {
             if(m.DownloadBytes<0 || m.DownloadBytes >= 2L*1024*1024*1024 || m.ExpandedBytes<0 || m.ExpandedBytes>16L*1024*1024*1024)throw new InvalidDataException("Invalid package size");
@@ -125,6 +135,7 @@ public static class PlanBuilder
                 })throw new InvalidDataException("Target belongs to another game");
                 if((game.Id=="rapture")!=Paths.RaptureTarget(target))throw new InvalidDataException("Target belongs to another game");
                 if((game.Id==PreSequelRuntime.GameId)!=PreSequelRuntime.Target(target))throw new InvalidDataException("Target belongs to another game");
+                if((game.Id==Trepang2Runtime.GameId)!=Trepang2Runtime.Target(target))throw new InvalidDataException("Target belongs to another game");
                 if((game.Id=="darkness2")!=darknessTarget)throw new InvalidDataException("Target belongs to another game");
                 if(game.Id=="darkness2" && Paths.DarknessTextTarget(target) && (m.Id is not ("polish-text" or "darkness-menu") || f.Kind!="recipe"))
                     throw new InvalidDataException("Darkness II language cache requires a local recipe");
@@ -170,6 +181,7 @@ public static class PlanBuilder
         result=Psvr2ClientRuntime.Configure(game.Id,result,Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         if(game.Id==Borderlands3Runtime.GameId)result=Borderlands3Runtime.Configure(result,location.Root);
         if(game.Id==PreSequelRuntime.GameId)result=PreSequelRuntime.Configure(result,location.Root);
+        if(game.Id==Trepang2Runtime.GameId)result=Trepang2Runtime.Configure(result,location.Root);
         var paths=result.SelectMany(x=>x.Files).Where(x=>x.Kind!="ini").Select(x=>x.Path).ToList();
         if(paths.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=paths.Count)throw new InvalidDataException("Two modules own the same target");
         return new(game.Id,game.Modules.First(x=>x.Required).Version,location.Root,location.ExeHash,choices,result,game.Executable,verified?null:consent);

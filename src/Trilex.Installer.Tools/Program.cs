@@ -80,6 +80,34 @@ try
         Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,runtimeManifest=manifest,engineLines=applied.Split('\n').Length,engineRestore="byte-exact",gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
         Console.WriteLine("PASS signed Pre-Sequel package: install, mod-side profile checks, manual export, settings apply/restore and uninstall");
     }
+    else if(args is ["exercise-trepang2",var t2Catalog,var t2Key,var t2Bundle,var t2Directory])
+    {
+        var exercise=Path.GetFullPath(t2Directory);if(Directory.Exists(exercise))throw new IOException("Use a fresh fixture directory");
+        var gameRoot=Path.Combine(exercise,"game");Directory.CreateDirectory(Paths.Safe(gameRoot,"CPPFPS/Content"));
+        var exe=Paths.Safe(gameRoot,Trepang2Runtime.Executable);Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+        var bytes=new byte[256];
+        using(var memory=new MemoryStream(bytes))using(var writer=new BinaryWriter(memory)){writer.Write((ushort)0x5A4D);memory.Position=60;writer.Write(128);memory.Position=128;writer.Write(0x4550);writer.Write((ushort)0x8664);memory.Position=152;writer.Write((ushort)0x20B);}
+        File.WriteAllBytes(exe,bytes);
+        using var http=new HttpClient();var game=new CatalogService(http,File.ReadAllText(t2Key)).Verify(File.ReadAllBytes(t2Catalog)).Games.Single(g=>g.Id==Trepang2Runtime.GameId);
+        var location=new Trepang2GameAdapter().Validate(gameRoot,game);
+        var plan=PlanBuilder.Build(game,location,new("en","en","en",[]),new(gameRoot,location.ExeHash!));
+        var archives=plan.Modules.ToDictionary(m=>m.Id,m=>BundleSource.ArchiveAt(t2Bundle,m,game.Id)??throw new IOException("Missing bundled Trepang2 package"));
+        var installer=new TransactionInstaller(Path.Combine(exercise,"state"),new FixtureGuard(gameRoot));
+        var receipt=await installer.InstallAsync(plan,archives,null,default);if(installer.Verify(gameRoot).Count>0)throw new IOException("Installed fixture differs");
+        var profile=Paths.Safe(gameRoot,Trepang2Runtime.Profile);
+        string Read(string section,string key){var value=new System.Text.StringBuilder(1024);NativeProfile.GetPrivateProfileString(section,key,"",value,value.Capacity,profile);return value.ToString();}
+        if(Read("HUD","Wrist")!="1"||Read("FrameGeneration","MaxHeadDps")!="18"||Read("Simulator","Enabled")!="0"||
+           Read("Simulator","RuntimeJson")!=""||Read("Performance","DLSSRuntimeDir")!=""||
+           !Read("Triggers","ToolkitLoader").EndsWith("psvr2_toolkit_capi_loader.dll",StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Trepang2VR.ini values unexpected after install");
+        var export=ManualExporter.Export(plan,archives,Path.Combine(exercise,"manual"),installer,null,default);
+        var manual=Json.Read<ManualExportReceipt>(Path.Combine(export,"manual-manifest.json"));
+        foreach(var f in manual.Files)if(!Paths.Same(Paths.Hash(Paths.Safe(export,"files/"+f.Path)),Paths.Hash(Paths.Safe(gameRoot,f.Path))))throw new IOException("Manual/managed divergence");
+        installer.Uninstall(gameRoot,default);
+        if(receipt.Files.Any(f=>File.Exists(Paths.Safe(gameRoot,f.Path))))throw new IOException("Uninstall left files behind");
+        Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,manualFiles=manual.Files.Count,gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
+        Console.WriteLine("PASS signed Trepang2 package: install, INI checks, manual export, verify and uninstall");
+    }
     else if(args is ["keygen",var privatePath,var publicPath])
     {
         if(File.Exists(privatePath)||File.Exists(publicPath))throw new IOException("Refusing key overwrite");
@@ -127,7 +155,7 @@ try
         using var http=CatalogService.CreateHttpClient();
         var catalog=new CatalogService(http,File.ReadAllText(installKey)).Verify(File.ReadAllBytes(installCatalog));
         var game=catalog.Games.Single(g=>g.Id==installGame);
-        IGameAdapter adapter=installGame=="singularity"?new SingularityGameAdapter():installGame=="darkness2"?new Darkness2GameAdapter():installGame=="wonderlands"?new WonderlandsGameAdapter():installGame==Borderlands3Runtime.GameId?new Borderlands3GameAdapter():throw new InvalidDataException("Unknown game");
+        IGameAdapter adapter=installGame=="singularity"?new SingularityGameAdapter():installGame=="darkness2"?new Darkness2GameAdapter():installGame=="wonderlands"?new WonderlandsGameAdapter():installGame==Borderlands3Runtime.GameId?new Borderlands3GameAdapter():installGame==Trepang2Runtime.GameId?new Trepang2GameAdapter():throw new InvalidDataException("Unknown game");
         var location=adapter.Validate(installRoot,game);
         var selected=game.Modules.Where(m=>m.State=="stable"&&m.Id is not ("polish-text" or "polish-dubbing")).Select(m=>m.Id).ToList();
         var plan=PlanBuilder.Build(game,location,new(installLanguage,installGame=="singularity"?installLanguage:"en",installLanguage,selected));

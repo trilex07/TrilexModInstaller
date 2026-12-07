@@ -105,6 +105,13 @@ public sealed class RaptureGameAdapter : SteamGameAdapter
     protected override string DataDirectory=>"rapture";
 }
 
+// Trepang2 (Steam 1164940, UE4.27 x64). Trepang2VR is an xinput1_3 proxy in CPPFPS/Binaries/Win64.
+public sealed class Trepang2GameAdapter : SteamGameAdapter
+{
+    public override string Id=>Trepang2Runtime.GameId;
+    protected override string DataDirectory=>"CPPFPS";
+}
+
 public sealed class Borderlands3GameAdapter(string? epicManifests = null) : SteamEpicGameAdapter(epicManifests)
 {
     public override string Id => Borderlands3Runtime.GameId;

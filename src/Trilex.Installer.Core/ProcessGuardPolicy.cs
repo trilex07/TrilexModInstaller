@@ -27,6 +27,11 @@ public static class ProcessGuardPolicy
             if(!Paths.Same(name,"Rapture_Release")&&!Paths.Same(name,"Rapture_Release.exe")&&!Paths.Same(Path.GetFileName(path),"Rapture_Release.exe"))return null;
             return $"Installation blocked by Everybody's Gone to the Rapture (PID {pid}). Close the game normally; no process will be terminated.";
         }
+        if(File.Exists(Path.Combine(root,Trepang2Runtime.Executable)))
+        {
+            if(!Paths.Same(name,"CPPFPS-Win64-Shipping")&&!Paths.Same(name,"CPPFPS-Win64-Shipping.exe")&&!Paths.Same(Path.GetFileName(path),"CPPFPS-Win64-Shipping.exe"))return null;
+            return $"Installation blocked by Trepang2 (PID {pid}). Close the game normally; no process will be terminated.";
+        }
         if(File.Exists(Path.Combine(root,"DarknessII.exe")))
         {
             if(!Paths.Same(name,"DarknessII") && !Paths.Same(name,"DarknessII.exe") &&

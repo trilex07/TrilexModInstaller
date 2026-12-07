@@ -29,7 +29,7 @@ internal static class Psvr2ClientSetup
     }
     internal static void RequireIdle()
     {
-        foreach(var name in new[]{"DarknessII","Singularity","Wonderlands","Wonderlands-Win64-Shipping","Darkness2Psvr2Bridge","SingularityPsvr2Bridge","BorderlandsPreSequel","PreSequelPsvr2Bridge"})
+        foreach(var name in new[]{"DarknessII","Singularity","Wonderlands","Wonderlands-Win64-Shipping","Darkness2Psvr2Bridge","SingularityPsvr2Bridge","BorderlandsPreSequel","PreSequelPsvr2Bridge","CPPFPS-Win64-Shipping"})
         {
             var processes=Process.GetProcessesByName(name);
             try {if(processes.Length>0)throw new IOException("Close the game / PSVR2 bridge before installing clients: "+name);}

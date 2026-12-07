@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     private async void Borderlands3_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect(Borderlands3Runtime.GameId);
     private async void Rapture_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect("rapture");
     private async void PreSequel_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect(PreSequelRuntime.GameId);
+    private async void Trepang2_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect(Trepang2Runtime.GameId);
     private async void Darkness_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect("darkness2");
     private async void FullPreset_Click(object sender,RoutedEventArgs e)=>await vm.Run(ct=>{vm.SelectAcceptedPreset();return Task.CompletedTask;});
     private async void Install_Click(object sender,RoutedEventArgs e)

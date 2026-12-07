@@ -1061,6 +1061,40 @@ await Test("Darkness text choice selects matching native menu resources",()=>Syn
     Assert(pl.Modules.Any(m=>m.Id=="polish-text")&&!pl.Modules.Any(m=>m.Id=="darkness-menu"));
 }));
 await DarknessHandsTests.Run(Test,testRoot);
+await Test("Trepang2 x64 adapter, catalog channel 3, DX12/DX11 launch, export and uninstall",async()=>
+{
+    var f=Fixture();var bin=Paths.Safe(f.Root,Trepang2Runtime.Proxy);Directory.CreateDirectory(Path.GetDirectoryName(bin)!);Directory.CreateDirectory(Paths.Safe(f.Root,"CPPFPS/Content"));
+    var exe=Paths.Safe(f.Root,Trepang2Runtime.Executable);var pe=new byte[256];
+    using(var stream=new MemoryStream(pe))using(var writer=new BinaryWriter(stream)){writer.Write((ushort)0x5A4D);stream.Position=60;writer.Write(128);stream.Position=128;writer.Write(0x4550);writer.Write((ushort)0x8664);stream.Position=152;writer.Write((ushort)0x20B);}File.WriteAllBytes(exe,pe);
+    var initial=Package(f);
+    var m=initial with{Files=[
+        new(Trepang2Runtime.Proxy,"data/mod.bin",initial.Files[0].Sha256,"copy","mod-authored"),
+        new(Trepang2Runtime.Loader,"data/mod.bin",initial.Files[0].Sha256,"copy","licensed"),
+        new(Trepang2Runtime.Dlss,"data/mod.bin",initial.Files[0].Sha256,"copy","licensed"),
+        new(Trepang2Runtime.Profile,"","","ini","mod-authored",IniValues:new(){{"VR/D3D12","1"},{"HUD/Wrist","1"}})]};
+    var game=new GameManifest(Trepang2Runtime.GameId,"Trepang2 VR","preview","Trepang2GameAdapter",Trepang2Runtime.SteamAppId,Trepang2Runtime.Executable,[new string('0',64)],[m]);
+    var location=new Trepang2GameAdapter().Validate(f.Root,game);Assert(!location.Compatible&&ExecutableCompatibility.CanTry(game,location));
+    var plan=PlanBuilder.Build(game,location,new("en","en","en",[]),new(f.Root,location.ExeHash!));
+    Assert(plan.Modules.Single().Files.Single(x=>x.Kind=="ini").IniValues!["Triggers/ToolkitLoader"].EndsWith("psvr2_toolkit_capi_loader.dll",StringComparison.OrdinalIgnoreCase));
+    var receipt=await f.Installer.InstallAsync(plan,Archives(f,m),null,default);Assert(f.Installer.Verify(f.Root).Count==0);
+    Assert(GameLauncher.CreateStartInfo(game,location,receipt).Arguments=="-dx12");
+    File.WriteAllText(Paths.Safe(f.Root,Trepang2Runtime.Profile),"[VR]\nD3D12=0\n");
+    Assert(GameLauncher.CreateStartInfo(game,location,receipt).Arguments=="-dx11");
+    Assert(ProcessGuardPolicy.Refusal(f.Root,1,2,"CPPFPS-Win64-Shipping",exe) is not null&&ProcessGuardPolicy.Refusal(f.Root,1,2,"Steam",null) is null);
+    var exported=ManualExporter.Export(plan,Archives(f,m),f.Root+"-t2-export",f.Installer,null,default);
+    Assert(File.ReadAllText(Path.Combine(exported,"README-EN.md")).Contains("-dx12"));
+    f.Installer.Uninstall(f.Root,default);Assert(!File.Exists(bin)&&!File.Exists(Paths.Safe(f.Root,Trepang2Runtime.Dlss))&&File.Exists(exe));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{Modules=[m with{Files=[m.Files[0] with{Path=Trepang2Runtime.Executable}]}]})));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{Modules=[m with{Files=[m.Files[0] with{Path="OakGame/Binaries/Win64/xinput1_3.dll"}]}]})));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(f.Game(m))));
+    using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    var c1=Envelope(new(1,"1.1.59",DateTimeOffset.UtcNow.AddHours(1),[f.Game(initial)]),key);
+    var c2=Envelope(new(1,"1.1.60",DateTimeOffset.UtcNow.AddHours(1),[f.Game(initial)]),key);
+    var c3=Envelope(new(1,"1.1.61",DateTimeOffset.UtcNow.AddHours(1),[f.Game(initial),game]),key);
+    var handler=new ReleaseCatalogHttp(c1,c2,c3);using var http=new HttpClient(handler);
+    var fetched=await new CatalogService(http,key.ExportSubjectPublicKeyInfoPem()).FetchLatestAsync(default);
+    Assert(fetched.Version=="1.1.61"&&fetched.Games.Any(g=>g.Id==Trepang2Runtime.GameId));
+});
 var report=new{time=DateTimeOffset.UtcNow,passed=results.Count-failed,failed,fixtureRoot=testRoot,steamAccess="NONE",results};
 Json.Write(Path.Combine(testRoot,"test-report.json"),report);Console.WriteLine(JsonSerializer.Serialize(new{passed=results.Count-failed,failed,report=Path.Combine(testRoot,"test-report.json")}));Environment.ExitCode=failed==0?0:1;
 
@@ -1081,6 +1115,32 @@ sealed class FakeHttp(byte[] bytes) : HttpMessageHandler
     {
         ct.ThrowIfCancellationRequested();LastUserAgent=request.Headers.UserAgent.ToString();LastReferrer=request.Headers.Referrer?.AbsoluteUri;Requests++;if(DnsFailure)throw new HttpRequestException("No such host is known. (www.gildor.org:443)");if(FailFirst&&Requests==1)return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));if(Redirect is not null&&Requests==1){var r=new HttpResponseMessage(HttpStatusCode.Redirect);r.Headers.Location=new(Redirect);return Task.FromResult(r);}
         LastRange=request.Headers.Range?.Ranges.Single().From;var offset=(int)(LastRange??0);var response=new HttpResponseMessage(offset>0?HttpStatusCode.PartialContent:HttpStatusCode.OK){Content=new ByteArrayContent(bytes[offset..])};if(offset>0)response.Content.Headers.ContentRange=new(offset,bytes.Length-1,bytes.Length);return Task.FromResult(response);
+    }
+}
+sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var url = request.RequestUri!.AbsoluteUri;
+        if (url.EndsWith("/releases/latest", StringComparison.Ordinal))
+        {
+            const string repo = "https://github.com/trilex07/TrilexModInstaller/releases/download/installer-1.1.8/";
+            var meta = JsonSerializer.Serialize(new
+            {
+                tag_name = "installer-1.1.8",
+                html_url = "https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.8",
+                assets = new[]
+                {
+                    new { name = "catalog.signed.json", browser_download_url = repo + "catalog.signed.json" },
+                    new { name = "catalog-c2.signed.json", browser_download_url = repo + "catalog-c2.signed.json" },
+                    new { name = "catalog-c3.signed.json", browser_download_url = repo + "catalog-c3.signed.json" },
+                }
+            });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(meta, Encoding.UTF8, "application/json") });
+        }
+        var payload = url.EndsWith("/catalog-c3.signed.json", StringComparison.Ordinal) ? c3
+            : url.EndsWith("/catalog-c2.signed.json", StringComparison.Ordinal) ? c2 : c1;
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(payload) });
     }
 }
 

@@ -87,3 +87,30 @@ the main menu and pause menu. Select it with the right-hand pointer and trigger.
   displays ammo, health, ward and spell cooldowns.
 - The default reload uses the game's animation. The optional gesture layout
   and custom `[Bindings]` in `WonderlandsVR.ini` can change this table.
+
+## Borderlands 3 VR
+
+| Action | PS VR2 Sense | Meta Quest Touch |
+| --- | --- | --- |
+| Move / turn | Left stick / right stick left or right | Same |
+| Sprint | L3 while moving | Left stick click while moving |
+| Shoot / aim down sights | R2 / hold R1 with the hand in front | Right trigger / hold right grip with the hand in front |
+| Action skill | L2 | Left trigger |
+| Support grip / reload grip | L1 near the gun | Left grip near the gun |
+| Jump / crouch | Cross / Circle | A / B |
+| Interact / eject magazine | Square | X |
+| Melee | Triangle | Y |
+| Switch weapons | Reach behind the right shoulder (no button) | Same |
+| Grenade | Hand on the belt marker, hold L1, swing forward and release | Same with the left grip |
+| D-pad wheel (backpack, map) | Hold R3 | Hold right stick click |
+| Weapon wheel | Double-click R3 | Double-click right stick |
+| Backpack (ECHO menu) / pause | D-pad wheel | Tap / hold the left Menu button |
+| Recenter | Press both stick clicks together | Same |
+
+- **Manual reloading (on by default):** press Square / X to eject, take a fresh
+  magazine from the hip pouch with the left grip and push it into the mag
+  well. Holding the trigger on an empty gun finishes the reload for you. Turn
+  it off in **VR Settings → Comfort → Manual Reloading**.
+- **Aim a little low or high?** Controls page in VR Settings → **Aim pitch**
+  (+ raises the aim).
+- The Controls page in VR Settings shows the button names for your controller.

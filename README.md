@@ -1,12 +1,27 @@
 # Trilex Mod Installer
 
-Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**, **The Darkness II VR**, **Tiny Tina’s Wonderlands VR**, **Everybody’s Gone to the Rapture VR** and **Borderlands 3 VR**.
+Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**, **The Darkness II VR**, **Tiny Tina’s Wonderlands VR**, **Everybody’s Gone to the Rapture VR**, **Borderlands 3 VR** and **Borderlands: The Pre-Sequel VR** (preview).
 
 **[Download the latest installer for Windows](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip)** · **[VR controls](docs/VR-CONTROLS.md)**
 
 ## Guided installation
 
 Extract the whole ZIP and run `TrilexModInstaller.exe`. Choose a game, then select **Install mod** or **Download ZIP**. Use **Quick Install** for a fresh Basic VR setup, **Custom Install** to choose add-ons, or **Update mod** to keep the language and add-ons from an existing managed install. Some optional add-ons are downloaded when selected.
+
+## Borderlands 3 VR update · December 7, 2026
+
+Installer **1.1.7** (also 1.1.6), signed catalog **1.1.57** (DLSS catalog **1.1.58**). Select **Borderlands 3 VR → Update**. Fixes from player reports:
+
+- **Empty gun:** with manual reloading on, hold the trigger on an empty gun for about half a second and the reload finishes by itself.
+- **Backpack and pause on Meta Quest:** tap the left Menu button for the ECHO menu (inventory, skills, map), hold it for pause.
+- **View and walking direction drifting apart:** recenter now fully resets the direction, a lasting mismatch is repaired automatically, and the view recenters when you put the headset back on.
+- **DLSS message:** says why DLSS is unavailable instead of "not compiled".
+
+Checked in the OpenXR simulator; headset testing is by players. [Release notes](https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.7) · [Borderlands 3 VR controls](docs/VR-CONTROLS.md#borderlands-3-vr).
+
+## Borderlands: The Pre-Sequel VR (preview) · December 7, 2026
+
+New in installer **1.1.7**: a native stereo mod with 6DoF head tracking, motion-controller aiming with two-handed grip, floating and wrist HUD, laser-pointer menus, 3D cinema cutscenes and vehicles. Needs the Steam version and the Microsoft Visual C++ x86 runtime. Preview: most headset testing is from the early game. [Details and first-start steps](https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.7).
 
 ## Rapture VR frame-generation update · November 30, 2026
 
@@ -28,7 +43,7 @@ The full bundle also includes the current Rapture VR preview and Borderlands 3 V
 
 No Python or .NET installation is required. The executable is not Authenticode signed.
 
-Controller guides: [Singularity VR](docs/VR-CONTROLS.md#singularity-vr) · [The Darkness II VR](docs/VR-CONTROLS.md#the-darkness-ii-vr) · [Tiny Tina’s Wonderlands VR](docs/VR-CONTROLS.md#tiny-tinas-wonderlands-vr).
+Controller guides: [Singularity VR](docs/VR-CONTROLS.md#singularity-vr) · [The Darkness II VR](docs/VR-CONTROLS.md#the-darkness-ii-vr) · [Tiny Tina’s Wonderlands VR](docs/VR-CONTROLS.md#tiny-tinas-wonderlands-vr) · [Borderlands 3 VR](docs/VR-CONTROLS.md#borderlands-3-vr).
 
 ![Installer interface](docs/screenshots/installer-en.png)
 
@@ -38,7 +53,8 @@ Controller guides: [Singularity VR](docs/VR-CONTROLS.md#singularity-vr) · [The 
 - **The Darkness II VR:** VR runtime, native hand resources, menu changes, Polish text and optional HD textures. Existing voice modifications are preserved; this release does not supply a Darkness II dubbing pack.
 - **Tiny Tina’s Wonderlands VR:** native x64 OpenXR runtime, stereo, tracked hands, controller aiming, support grip, wrist HUD, menu laser, rumble and optional PSVR2 Toolkit triggers/gaze. The graphics backend follows the selected runtime profile. Packages the current installed runtime/profile; this installer release has offline lifecycle checks, not new headset acceptance.
 - **Everybody’s Gone to the Rapture VR (preview).** Includes the E090 runtime with adaptive, refresh-rate-aware HSFG/TXFG frame-generation fixes. The stereo flat-screen menu, 16:9 videos and wider subtitles were checked in the OpenXR simulator. Physical headset verification is pending.
-- **Borderlands 3 VR.** Includes the Auto frame generation update with Hybrid Stereo Frame Generation (HSFG). Steam passed the in-game OpenXR simulator check for Auto. The Epic Games Store build is a preview with installer checks completed and gameplay testing pending.
+- **Borderlands 3 VR:** native OpenXR stereo, tracked hands and aiming, physical (manual) reloading per manufacturer, shoulder weapon switch, belt grenades, R3 wheels, wrist HUD, Hybrid Stereo Frame Generation (HSFG), foveated rendering on NVIDIA and DLSS/DLAA on RTX cards (installer 1.1.6+). Steam is simulator-checked; the Epic Games Store build is a preview with installer checks completed and gameplay testing pending.
+- **Borderlands: The Pre-Sequel VR (preview, installer 1.1.7):** standalone D3D9 + OpenXR mod with stereo, 6DoF, motion-controller aiming, HUD panels, cinema cutscenes, vehicles, NIS sharpening and optional PS VR2 adaptive triggers. Steam version only.
 - **Manual installation:** select “Prepare files for manual installation”, choose your source game/options, review and choose an output folder. It creates ready-to-copy `files`, README-PL/EN, a manifest and checksums without modifying the game. Original-derived options require readable game sources. Repeat for each game you want to export.
 - **Run the game:** uses Steam for a game folder matched to its installed Steam appmanifest. Disc/GOG/manual copies launch their reviewed EXE directly, from its own folder. The button label stays universal; the game's own launcher/DRM requirements still apply.
 - English/Polish installer UI, signed catalogs, package hashes, per-game state, verified backups, repair, uninstall and interrupted-install recovery. User settings use three-way INI merging.

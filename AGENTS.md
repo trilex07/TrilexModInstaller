@@ -1,6 +1,6 @@
 ## Release state (2026-12-07)
 
-- Latest release `installer-1.1.8` has three catalog channels: `catalog.signed.json` 1.1.65,
+- Latest release `installer-1.1.9` (source branch `codex/installer-1.1.9-covers`) has three catalog channels: `catalog.signed.json` 1.1.65,
   `catalog-c2.signed.json` 1.1.66, `catalog-c3.signed.json` 1.1.67. Build the next catalogs from
   the live ones, number them above the highest live version, and check which release is Latest
   again right before uploading.

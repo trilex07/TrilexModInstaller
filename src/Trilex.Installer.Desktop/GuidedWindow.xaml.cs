@@ -44,9 +44,7 @@ public partial class GuidedWindow : Window
         foreach (var game in vm.ReleasedGames)
         {
             var card = new StackPanel();
-            var cover = SteamRoots.Discover()
-                .Select(root => Path.Combine(root,"appcache","librarycache",game.SteamAppId,"library_hero.jpg"))
-                .FirstOrDefault(File.Exists);
+            var cover = SteamRoots.FindCover(SteamRoots.Discover(), game.SteamAppId);
             if (cover != null)
             {
                 try { card.Children.Add(new Image { Source=new BitmapImage(new Uri(Path.GetFullPath(cover))), Height=94, Stretch=Stretch.UniformToFill }); }

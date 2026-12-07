@@ -1,9 +1,10 @@
 ## Release state (2026-12-07)
 
-- Latest release `installer-1.1.10` (source branch `codex/installer-1.1.10-selfupdate`) has three catalog channels: `catalog.signed.json` 1.1.65,
-  `catalog-c2.signed.json` 1.1.66, `catalog-c3.signed.json` 1.1.67. Build the next catalogs from
-  the live ones, number them above the highest live version, and check which release is Latest
-  again right before uploading.
+- Latest release `installer-1.1.12` (source branch `codex/installer-1.1.12-catalog-fetch`) has four
+  catalog channels: `catalog.signed.json` 1.1.65, `catalog-c2` 1.1.66, `catalog-c3` 1.1.67,
+  `catalog-c4` 1.1.68 (Rapture DLSS). A catalog change must update all four. Build the next ones from
+  the live files, number them above the highest live version, and check which release is Latest again
+  right before uploading.
 - Every installer release must include a signed `installer-update.signed.json` (self-update, see
   `docs/releases/installer-1.1.10.md` on that branch).
 - Mod source branches with the mission objective arrow (build next mod packages from these):

@@ -1,6 +1,6 @@
 # Borderlands: The Pre-Sequel VR in installer 1.1.7 (2026-12-07)
 
-Status: built and verified locally. **Not published**; waiting for the owner's decision.
+Status: **published** 2026-12-07 as release `installer-1.1.7` (Latest), tag at 067d1de.
 
 ## What changed in the installer
 
@@ -36,7 +36,8 @@ Status: built and verified locally. **Not published**; waiting for the owner's d
 | File | SHA-256 |
 | --- | --- |
 | presequel-vr-core-20261207.zip (= bundle/packages/presequel/vr-core.zip) | 6F189373373889A74CA65A0DD3DAE1A8053FFD3130F473F8E95A314B8661C8FD |
-| bundle/TrilexModInstaller.exe (1.1.7) | CE6B5EC33C13C77C7C76398C5C2FF99F30C77F1605888D60DE3FA3F871232807 |
+| TrilexModInstaller.exe (1.1.7+067d1de) | A175DBAF17B641F515CC9943CC8D687CC8087F49A29CFD6FE9DA02D8E3277A28 |
+| TrilexModInstaller-win-x64.zip (= Trilex-Mod-Installer-1.1.7-PreSequel-20261207-win-x64.zip) | 6964931A9AEE3F47FCC585B9484A368FD4854C5C3E305AF92B26A7B365872C10 |
 | catalog-1.1.55.signed.json (canonical) | D156601F24D52FE590C0C23553FAC0B7EB2793357E9690F867B220FEAA520C91 |
 | catalog-c2.signed.json (1.1.56, = bundle/catalog.signed.json) | 8A01B30B9DDD17903115937005152EBD9D58F68F83C81E7178EED6E8D194A1E1 |
 
@@ -79,17 +80,22 @@ package and Core code). Harness and evidence are kept locally, outside the repos
 - Previous state restored and hash-verified.
 - **NOT RUN:** SteamVR and a physical headset.
 
-## Publishing (when approved)
+## Publication (2026-12-07)
 
-1. Re-download the then-public catalogs; run `stage.py`, `pack`, `mkcat.py` (new versions), `sign`.
-2. Create release `installer-1.1.7` with the exe, `presequel-vr-core-20261207.zip`,
-   `catalog.signed.json`, `catalog-<ver>.signed.json` and `catalog-c2.signed.json`
-   (the package URL in the catalog points at this tag).
-3. Anonymous re-download and hash check.
+- Assets: both installer ZIPs (layout as in 1.1.6: exe, catalog 1.1.56, LICENSE, notices,
+  SHA256SUMS, Singularity core), `presequel-vr-core-20261207.zip`, `catalog.signed.json`
+  and `catalog-1.1.55.signed.json` (1.1.55), `catalog-c2.signed.json` (1.1.56).
+- Before publishing: public catalogs still 1.1.53 / 1.1.54; the new catalogs differ from
+  them only by the `presequel` game; tests 120/120; `exercise-presequel` PASS; from the
+  release ZIP `--psvr2-client-smoke` and `--render-smoke` PASS (`--guided-smoke` stops at
+  the uncached Borderlands 3 package in an empty test home).
+- After publishing: anonymous download matches, signatures verify, and the downloaded
+  installer with an empty home fetched catalog 1.1.56 and lists the new game as ready.
+  `releases/latest/download/` links for the two catalogs kept redirecting to 1.1.6 for a
+  few minutes (the installer reads the API, which was current), then followed.
 
-`releases/latest` then moves to `installer-1.1.7`: other mod updates must publish their
-catalogs there, not on `installer-1.1.6`.
+Other mod updates must now publish on `installer-1.1.7`, not `installer-1.1.6`.
 
-Rollback: un-mark the new release as latest (`installer-1.1.6` assets stay unchanged) **and**
-publish a catalog with a higher version without `presequel` on the then-latest release;
-installers that already fetched 1.1.55/1.1.56 keep the newer cached catalog.
+Rollback: mark `installer-1.1.6` as Latest **and** publish there a catalog with a higher
+version without `presequel`; installers that already fetched 1.1.55/1.1.56 keep the newer
+cached catalog.

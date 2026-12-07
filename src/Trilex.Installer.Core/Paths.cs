@@ -42,7 +42,7 @@ public static class Paths
     // RaptureVR: proxy, OpenXR loader, profile, notices and the VR panel art (Bin64/RaptureVR-ui). Nothing else.
     public static readonly string[] RaptureUiArt={"panel_bg.png","header.png","button_normal.png","button_hover.png","button_selected.png","button_accent.png","controllers.png",
         "icon_walk.png","icon_turn.png","icon_snap.png","icon_eye.png","icon_screen.png","icon_recentre.png","icon_sharpen.png","icon_vignette.png","icon_controls.png","icon_reset.png"};
-    public static bool RaptureTarget(string path)=>new[]{"dinput8.dll","openxr_loader.dll","RaptureVR.ini","LICENSE-RaptureVR.txt","LICENSE-OpenXR.txt"}.Any(name=>Same(path,"Bin64/"+name))||
+    public static bool RaptureTarget(string path)=>new[]{"dinput8.dll","openxr_loader.dll","RaptureVR.ini","LICENSE-RaptureVR.txt","LICENSE-OpenXR.txt","nvngx_dlss.dll","LICENSE-NVIDIA-RTX-SDK.txt"}.Any(name=>Same(path,"Bin64/"+name))||
         RaptureUiArt.Any(name=>Same(path,"Bin64/RaptureVR-ui/"+name));
     private static readonly string[] Borderlands3UiArt =
     [

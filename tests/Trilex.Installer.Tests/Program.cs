@@ -1139,6 +1139,10 @@ await Test("Installer self-update: signed manifest, verified download, swap with
     InstallerUpdate.Cleanup(exe);
     Assert(Directory.GetFiles(home).Length==2,"leftovers");
 });
+await Test("Rapture DLSS runtime targets stay inside Bin64",()=>Sync(()=>{
+    foreach(var path in new[]{"Bin64/nvngx_dlss.dll","Bin64/LICENSE-NVIDIA-RTX-SDK.txt"}){Assert(Paths.RaptureTarget(path));Paths.AllowedTarget(path);}
+    Assert(!Paths.RaptureTarget("nvngx_dlss.dll")&&!Paths.RaptureTarget("Bin64/other/nvngx_dlss.dll"));
+}));
 var report=new{time=DateTimeOffset.UtcNow,passed=results.Count-failed,failed,fixtureRoot=testRoot,steamAccess="NONE",results};
 Json.Write(Path.Combine(testRoot,"test-report.json"),report);Console.WriteLine(JsonSerializer.Serialize(new{passed=results.Count-failed,failed,report=Path.Combine(testRoot,"test-report.json")}));Environment.ExitCode=failed==0?0:1;
 
@@ -1182,7 +1186,7 @@ sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3) : HttpMessageHa
             });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(meta, Encoding.UTF8, "application/json") });
         }
-        var payload = url.EndsWith("/catalog-c3.signed.json", StringComparison.Ordinal) ? c3
+        var payload = url.EndsWith("/catalog-c3.signed.json", StringComparison.Ordinal) || url.EndsWith("/catalog-c4.signed.json", StringComparison.Ordinal) ? c3
             : url.EndsWith("/catalog-c2.signed.json", StringComparison.Ordinal) ? c2 : c1;
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(payload) });
     }

@@ -40,9 +40,10 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         var canonical=assets.EnumerateArray().Single(x=>x.GetProperty("name").GetString()=="catalog.signed.json");
         Task<Catalog> ReadAsset(JsonElement asset)=>FetchAsync(new Uri(asset.GetProperty("browser_download_url").GetString()??throw new InvalidDataException("Missing catalog URL")),ct);
         var current=await ReadAsset(canonical);
-        // Catalog channel 2 (installer 1.1.6+) and channel 3 (installer 1.1.8+): newer catalogs
+        // Catalog channel 2 (installer 1.1.6+) and channel 3 (installer 1.1.8+), channel 4
+        // (installer 1.1.11+): newer catalogs
         // carry targets rejected by older installers; prefer the newest valid channel.
-        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json" })
+        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json", "catalog-c4.signed.json" })
         {
             var channel = assets.EnumerateArray().Where(x => x.GetProperty("name").GetString() == channelName).ToList();
             if (channel.Count == 1)

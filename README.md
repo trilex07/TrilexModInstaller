@@ -8,6 +8,16 @@ Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**,
 
 Extract the whole ZIP and run `TrilexModInstaller.exe`. Choose a game, then select **Install mod** or **Download ZIP**. Use **Quick Install** for a fresh Basic VR setup, **Custom Install** to choose add-ons, or **Update mod** to keep the language and add-ons from an existing managed install. Some optional add-ons are downloaded when selected.
 
+## Everybody's Gone to the Rapture VR update · December 8, 2026
+
+Installer **1.1.12**, signed catalogs **1.1.93–1.1.96**. Select **Everybody's Gone to the Rapture VR → Update**.
+
+- **Fixed:** in the Lizzie chapter (past the windmill, where the music starts) the left eye showed a blue/purple half-rendered picture while the right eye was normal.
+- **DLAA (NVIDIA DLSS) is now included on every catalog channel**, no need to copy `nvngx_dlss.dll` yourself. Choose it in the VR panel under Anti-aliasing.
+- Known: in that snow area the chapter title may show in the right eye only.
+
+Confirmed in a headset at the reported spot. [Release notes](https://github.com/trilex07/TrilexModInstaller/releases/latest).
+
 ## Borderlands 3 VR update · December 7, 2026
 
 Installer **1.1.12**, signed catalog **1.1.69** (DLSS catalogs **1.1.70–1.1.72**). Select **Borderlands 3 VR → Update**. Fixes from player reports:
@@ -27,7 +37,7 @@ New in installer **1.1.7**: a native stereo mod with 6DoF head tracking, motion-
 
 ## Rapture VR frame-generation update · November 30, 2026
 
-The Rapture VR preview now ships the E090 runtime built from commit `6cb0e99` with the newer HSFG/TXFG integration at `dca24c1`. It adds adaptive GPU-budget planning, refresh-rate-aware scheduling, improved Auto/native-first display-rate selection, safer thin-geometry handling and the latest public frame-generation fixes. The optional proprietary NVIDIA NGX/DLSS runtime is not redistributed; the open HSFG path and fallback remain included.
+The Rapture VR preview now ships the E090 runtime built from commit `6cb0e99` with the newer HSFG/TXFG integration at `dca24c1`. It adds adaptive GPU-budget planning, refresh-rate-aware scheduling, improved Auto/native-first display-rate selection, safer thin-geometry handling and the latest public frame-generation fixes. (Since December 8 the NVIDIA DLSS runtime is included for DLAA.)
 
 The installer also keeps the optional PSVR2 Toolkit `v1.0.0-experimental-4`, UnitySetup `v1.1.0` and the per-user CAPI clients. Offline verification passed; physical Rapture headset acceptance is still pending. [Technical evidence and exact hashes](docs/releases/rapture-preview-20261130.md).
 

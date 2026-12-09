@@ -18,6 +18,10 @@ Installer **1.1.12**, signed catalogs **1.1.93–1.1.96**. Select **Everybody's 
 
 Confirmed in a headset at the reported spot. [Release notes](https://github.com/trilex07/TrilexModInstaller/releases/latest).
 
+## Borderlands 3 VR update · December 9, 2026 (b)
+
+Installer **1.1.12**, signed catalog **1.1.105** (DLSS catalogs **1.1.106–1.1.108**). Select **Borderlands 3 VR → Update** (Steam and Epic). The corner map is larger and sits closer to the centre of your view, and **VR Settings → Comfort → Map** now has **Position**, **Scale** and **Margin**.
+
 ## Borderlands 3 VR update · December 9, 2026
 
 Installer **1.1.12**, signed catalog **1.1.97** (DLSS catalogs **1.1.98–1.1.100**). Select **Borderlands 3 VR → Update** (Steam and Epic). New: **VR Settings → Comfort → Map position** keeps the map on the wrist (default) or places it, with the mission text, in a corner of your view.

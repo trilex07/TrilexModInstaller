@@ -9,11 +9,17 @@ public static class Borderlands3Runtime
     public const string Loader = Bin + "BL3VR/openxr_loader.dll";
 
     public static List<ModuleManifest> Configure(List<ModuleManifest> modules, string root)
+        => Configure(modules, root, SteamRoots.Libraries(SteamRoots.Discover()));
+
+    // SteamVR is optional: without it RuntimeManifest stays empty and the mod follows the active OpenXR
+    // runtime (Virtual Desktop / Meta / other) process-locally. With SteamVR installed the SteamVR manifest is
+    // kept; the mod itself replaces it when Virtual Desktop's runtime is the active one.
+    public static List<ModuleManifest> Configure(List<ModuleManifest> modules, string root, IEnumerable<string> steamLibraries)
     {
-        var manifest = SteamRoots.Libraries(SteamRoots.Discover())
+        var manifest = steamLibraries
             .Select(library => Path.Combine(library, "steamapps", "common", "SteamVR", "steamxr_win64.json"))
             .FirstOrDefault(File.Exists)
-            ?? throw new InvalidOperationException("Install SteamVR before setting up Borderlands 3 VR.");
+            ?? "";
         var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return modules.Select(module => module with
         {

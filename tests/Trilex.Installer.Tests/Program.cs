@@ -933,6 +933,17 @@ await Test("Rapture x64 adapter, Bin64 targets, panel art, install/export/restor
     await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{Modules=[m with{Files=[m.Files[0] with{Path="OakGame/Binaries/Win64/xinput1_3.dll"}]}]})));
     await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{SteamAppId="1"})));
 });
+await Test("Borderlands 3 profile: SteamVR optional, empty RuntimeManifest follows the active runtime",()=>Sync(()=>
+{
+    var f=Fixture();var m=Package(f);
+    m=m with{Files=[new(Borderlands3Runtime.Profile,"","","ini","mod-authored",IniValues:new(){{"Experimental/ProbeXrSession","1"}})]};
+    var steam=f.Root+"-steam";var runtime=Path.Combine(steam,"steamapps","common","SteamVR","steamxr_win64.json");
+    var none=Borderlands3Runtime.Configure([m],f.Root,[f.Root+"-no-steam"])[0].Files[0].IniValues!;
+    Assert(none["OpenXR/RuntimeManifest"]==""&&none["OpenXR/Loader"]==Paths.Safe(f.Root,Borderlands3Runtime.Loader)&&none["Experimental/ProbeXrSession"]=="1");
+    Directory.CreateDirectory(Path.GetDirectoryName(runtime)!);File.WriteAllText(runtime,"{}");
+    var withSteam=Borderlands3Runtime.Configure([m],f.Root,[steam])[0].Files[0].IniValues!;
+    Assert(withSteam["OpenXR/RuntimeManifest"]==runtime);
+}));
 await Test("Pre-Sequel x86 adapter, per-PC OpenXR profile, install/restore, guard and foreign targets",async()=>
 {
     var f=Fixture();Directory.CreateDirectory(Paths.Safe(f.Root,"Binaries/Win32"));Directory.CreateDirectory(Paths.Safe(f.Root,"WillowGame"));

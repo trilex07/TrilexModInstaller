@@ -1,4 +1,4 @@
-"""Repackage the public BL3 2026.12.09c archives. Keep all other games and store-specific files."""
+"""Repackage the public BL3 2026.12.09c or 2026.12.12 archives. Keep all other games and store-specific files."""
 import argparse, base64, copy, hashlib, json, zipfile, subprocess
 from pathlib import Path
 def digest(b):
@@ -18,7 +18,13 @@ opts = dict(RigidCameraHoldYaw=1, RigidSyncHeading=1, WristHudLootClip=1, WristH
 parser=argparse.ArgumentParser(description=__doc__)
 for name in ('root','previous','tools','steam','epic'):
     parser.add_argument('--'+name,required=True,type=Path)
+parser.add_argument('--feedback',action='store_true',help='Update only the DLLs from 2026.12.12 to 2026.12.12b')
 args=parser.parse_args()
+old_version,version=('2026.12.12','2026.12.12b') if args.feedback else ('2026.12.09c','2026.12.12')
+base=120 if args.feedback else 112
+if args.feedback:
+    opts={}  # Keep the existing gesture bindings and player INI defaults.
+
 root=args.root.resolve()
 dist=root/'packages'
 dist.mkdir(exist_ok=True)
@@ -31,14 +37,14 @@ for channel in range(1,5):
     live=root/'live'/name
     subprocess.run([args.tools,'verify',live,'catalog/trusted-publisher.pem'],check=True)
     old=decode(live)
-    assert old['version']==f'1.1.{112+channel}'
+    assert old['version']==f'1.1.{base+channel}'
     cat=copy.deepcopy(old)
-    cat['version']=f'1.1.{116+channel}'
+    cat['version']=f'1.1.{base+4+channel}'
     assert {p['id'] for p in profiles(cat)}=={'steam','epic'}
     for profile in profiles(cat):
         store=profile['id']
         [mod]=profile['modules']
-        previous=args.previous/f'borderlands3-vr-{store}-20261209c{tail}.zip'
+        previous=args.previous/f'borderlands3-vr-{store}-{old_version.replace(".","")}{tail}.zip'
         assert mod['downloadUrl'].endswith('/'+previous.name)
         assert mod['archiveSha256'].lower()==digest(previous.read_bytes())
         key=store+tail
@@ -55,6 +61,9 @@ for channel in range(1,5):
         assert b'SIM_WALK_ONLY' not in dll and b'LABONLY' not in dll
         for switch in ('RigidSyncHeading','MissionArrowText','XrFoveatedDLAA','VrDamageTrails'):
             assert switch.encode('utf-16-le') in dll
+        if args.feedback:
+            for setting in ('SeatedMode','SeatedBeltBelowCm','ShoulderWeaponSwitch'):
+                assert setting.encode('utf-16-le') in dll
         swaps=0
         with zipfile.ZipFile(previous) as z:
             for f in mod['files']:
@@ -77,11 +86,11 @@ for channel in range(1,5):
         for k,v in opts.items():
             assert ini.get('Experimental/'+k)==('0' if k=='XrHsfgFarSilhouetteDamp' else None)
             ini['Experimental/'+k]=str(v)
-        if not tail:
+        if not tail and not args.feedback:
             ini['Experimental/XrFoveatedDLAAArea']='36'
-        mod['version']=mod['version'].replace('2026.12.09c','2026.12.12')
-        assert mod['version'].startswith('2026.12.12-')
-        archive=dist/previous.name.replace('20261209c','20261212')
+        mod['version']=mod['version'].replace(old_version,version)
+        assert mod['version'].startswith(version+'-')
+        archive=dist/previous.name.replace(old_version.replace('.',''),version.replace('.',''))
         mod.update(downloadUrl='https://github.com/trilex07/TrilexModInstaller/releases/download/installer-1.1.13/'+archive.name,
                    archiveSha256='',expandedBytes=0,downloadBytes=0)
         source=work/'module.json'

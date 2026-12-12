@@ -1,0 +1,95 @@
+"""Repackage the public BL3 2026.12.09c archives. Keep all other games and store-specific files."""
+import argparse, base64, copy, hashlib, json, zipfile, subprocess
+from pathlib import Path
+def digest(b):
+    return hashlib.sha256(b).hexdigest()
+def decode(p):
+    return json.loads(base64.b64decode(json.loads(p.read_bytes())['payload']))
+def profiles(cat):
+    return next(g for g in cat['games'] if g['id']=='borderlands3')['buildProfiles']
+
+opts = dict(RigidCameraHoldYaw=1, RigidSyncHeading=1, WristHudLootClip=1, WristHudCacheRoots=1,
+            WristHudLootCrosshairCut=1, WristHudHideHitDirection=1, WorldTargetHealth=1,
+            MissionArrow=1, MissionArrowText=1, MissionArrowTextScale=200, MissionMarker=1,
+            MissionArrowLocal=1, MissionStableQuads=1, WristHudDamageCorners=1, NoScreenParticles=1,
+            VrHaptics=1, VrHapticFieldIndex=1, VrDamageTrails=1, VrDamageHideArrows=1,
+            ScreenOnlyStaleMs=1000, XrPresenterPacePairs=1, XrFrameGenTimedBlend=1,
+            XrHsfgFarSilhouetteDamp=1, XrHsfgReleaseVacatedNear=1)
+parser=argparse.ArgumentParser(description=__doc__)
+for name in ('root','previous','tools','steam','epic'):
+    parser.add_argument('--'+name,required=True,type=Path)
+args=parser.parse_args()
+root=args.root.resolve()
+dist=root/'packages'
+dist.mkdir(exist_ok=True)
+dest=root/'catalogs'
+dest.mkdir(exist_ok=True)
+packed={}
+for channel in range(1,5):
+    tail='-nodlss' if channel==1 else ''
+    name=('catalog' if channel==1 else f'catalog-c{channel}')+'.signed.json'
+    live=root/'live'/name
+    subprocess.run([args.tools,'verify',live,'catalog/trusted-publisher.pem'],check=True)
+    old=decode(live)
+    assert old['version']==f'1.1.{112+channel}'
+    cat=copy.deepcopy(old)
+    cat['version']=f'1.1.{116+channel}'
+    assert {p['id'] for p in profiles(cat)}=={'steam','epic'}
+    for profile in profiles(cat):
+        store=profile['id']
+        [mod]=profile['modules']
+        previous=args.previous/f'borderlands3-vr-{store}-20261209c{tail}.zip'
+        assert mod['downloadUrl'].endswith('/'+previous.name)
+        assert mod['archiveSha256'].lower()==digest(previous.read_bytes())
+        key=store+tail
+        if key in packed:
+            before,after=packed[key]
+            assert before==mod
+            profile['modules']=[after]
+            continue
+        before=copy.deepcopy(mod)
+        work=root/key
+        stage=work/'stage'
+        stage.mkdir(parents=True,exist_ok=True)
+        dll=getattr(args,store).read_bytes()
+        assert b'SIM_WALK_ONLY' not in dll and b'LABONLY' not in dll
+        for switch in ('RigidSyncHeading','MissionArrowText','XrFoveatedDLAA','VrDamageTrails'):
+            assert switch.encode('utf-16-le') in dll
+        swaps=0
+        with zipfile.ZipFile(previous) as z:
+            for f in mod['files']:
+                if f['kind']!='copy':
+                    continue
+                entry=f['entry']
+                data=z.read(entry)
+                assert digest(data)==f['sha256'].lower()
+                if entry=='runtime/xinput1_3.dll':
+                    swaps+=1
+                    data=dll
+                    f['sha256']=digest(data)
+                out=(stage/entry).resolve()
+                assert out.is_relative_to(stage)
+                out.parent.mkdir(parents=True,exist_ok=True)
+                out.write_bytes(data)
+        assert swaps==1
+        [ini]=[f['iniValues'] for f in mod['files'] if f['kind']=='ini']
+        assert all(ini['Experimental/'+k]=='1' for k in ('RigidGameplayCamera','MoveRelativeToHead','BodyFollowHeadYaw'))
+        for k,v in opts.items():
+            assert ini.get('Experimental/'+k)==('0' if k=='XrHsfgFarSilhouetteDamp' else None)
+            ini['Experimental/'+k]=str(v)
+        if not tail:
+            ini['Experimental/XrFoveatedDLAAArea']='36'
+        mod['version']=mod['version'].replace('2026.12.09c','2026.12.12')
+        assert mod['version'].startswith('2026.12.12-')
+        archive=dist/previous.name.replace('20261209c','20261212')
+        mod.update(downloadUrl='https://github.com/trilex07/TrilexModInstaller/releases/download/installer-1.1.13/'+archive.name,
+                   archiveSha256='',expandedBytes=0,downloadBytes=0)
+        source=work/'module.json'
+        source.write_text(json.dumps(mod,ensure_ascii=False,indent=2),encoding='utf-8')
+        subprocess.run([args.tools,'pack',source,stage,archive],check=True)
+        after=json.loads(Path(str(archive)+'.module.json').read_bytes())
+        profile['modules']=[after]
+        packed[key]=before,after
+        print(archive.name,digest(archive.read_bytes()))
+    (dest/name.replace('.signed.', '.unsigned.')).write_text(json.dumps(cat,ensure_ascii=False,indent=2),encoding='utf-8')
+assert len(packed)==4

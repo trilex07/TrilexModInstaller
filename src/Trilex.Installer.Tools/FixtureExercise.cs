@@ -145,7 +145,7 @@ internal static class FixtureExercise
             if(File.ReadAllText(Path.Combine(root,"Binaries/Singularity.exe"))!=Marker)throw new IOException("Not a synthetic fixture");
         }
     }
-    public static async Task Run(string modulePath,string archive,string folder)
+    public static async Task Run(string modulePath,string archive,string folder,string? previousModule=null,string? previousArchive=null)
     {
         var root=Path.GetFullPath(folder);var parent=Path.GetFullPath("artifacts")+Path.DirectorySeparatorChar;
         if(!root.StartsWith(parent,StringComparison.OrdinalIgnoreCase) || Directory.Exists(root))throw new IOException("Fresh local artifacts fixture directory required");
@@ -156,8 +156,25 @@ internal static class FixtureExercise
         var plan=new InstallPlan("fixture",module.Version,root,Paths.Hash(exe),new("en","en","en",[module.Id]),[module]);
         var installer=new TransactionInstaller(Path.Combine(root,"fixture-state"),new Guard());
         var archives=new Dictionary<string,string>{{module.Id,Path.GetFullPath(archive)}};
+        if(previousModule is not null && previousArchive is not null)
+        {
+            var old=Json.Read<ModuleManifest>(previousModule) with{State="stable"};
+            if(old.Id!=module.Id || old.Version==module.Version)throw new IOException("Expected two versions of the same module");
+            var first=new InstallPlan("fixture",old.Version,root,Paths.Hash(exe),new("en","en","en",[old.Id]),[old]);
+            await installer.InstallAsync(first,new(){{old.Id,Path.GetFullPath(previousArchive)}},null,default);
+            if(installer.Verify(root).Count!=0)throw new IOException("Predecessor verification failed");
+            bool interrupted=false;
+            try { await installer.InstallAsync(plan,archives,null,default,faultInjection: _ => throw new OperationCanceledException("Fixture failure")); }
+            catch(OperationCanceledException) { interrupted=true; }
+            if(!interrupted || installer.Verify(root).Count!=0)throw new IOException("Interrupted upgrade did not roll back");
+            foreach(var file in old.Files.Where(x=>x.Kind=="copy"))
+                if(!Paths.Same(Paths.Hash(Paths.Safe(root,file.Path)),file.Sha256))throw new IOException("Old bytes lost during rollback");
+            Console.WriteLine($"PASS {old.Version} install and interrupted update rollback");
+        }
         await installer.InstallAsync(plan,archives,null,default);
         if(installer.Verify(root).Count!=0)throw new IOException("Initial installed content verification failed");
+        foreach(var file in module.Files.Where(x=>x.Kind=="copy"))
+            if(!Paths.Same(Paths.Hash(Paths.Safe(root,file.Path)),file.Sha256))throw new IOException("Requested bytes absent");
         await installer.InstallAsync(plan,archives,null,default);
         var copied=module.Files.First(x=>x.Kind=="copy");File.WriteAllText(Paths.Safe(root,copied.Path),"SIMULATED DAMAGE");
         if(installer.Verify(root).Count==0)throw new IOException("Damage was not detected");
@@ -166,7 +183,7 @@ internal static class FixtureExercise
         installer.Uninstall(root,default);
         if(module.Files.Any(x=>File.Exists(Paths.Safe(root,x.Path))))throw new IOException("Uninstall left owned payload behind");
         if(File.ReadAllText(exe)!=Marker)throw new IOException("Fixture EXE changed");
-        Json.Write(Path.Combine(root,"exercise-report.json"),new{status="PASS",archiveSha256=Paths.Hash(archive),module=module.Id,steps=new[]{"install","verify exact bytes","idempotent reinstall","detect damage","repair","uninstall"},gameLaunched=false,dllLoaded=false,steamAccess="NONE",scope="Real package bytes through transaction engine in synthetic game directory; not playable or physical validation"});
+        Json.Write(Path.Combine(root,"exercise-report.json"),new{status="PASS",archiveSha256=Paths.Hash(archive),upgradedFrom=previousArchive is null?null:Paths.Hash(previousArchive),module=module.Id,steps=new[]{"install","verify exact bytes","idempotent reinstall","detect damage","repair","uninstall"},gameLaunched=false,dllLoaded=false,steamAccess="NONE",scope="Real package bytes through transaction engine in synthetic game directory; not playable or physical validation"});
         Console.WriteLine("PASS real package fixture install/verify/reinstall/repair/uninstall; no game or DLL executed");
     }
 }

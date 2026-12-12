@@ -297,6 +297,8 @@ try
     }
     else if(args is ["exercise-owned",var ownedInputs,var ownedSources,var ownedRoot])
         await FixtureExercise.RunOwned(ownedInputs,ownedSources,ownedRoot);
+    else if(args is ["exercise-upgrade",var oldModule,var oldArchive,var nextModule,var nextArchive,var nextRoot])
+        await FixtureExercise.Run(nextModule,nextArchive,nextRoot,oldModule,oldArchive);
     else if(args is ["exercise",var exerciseModule,var exerciseArchive,var exerciseRoot])
         await FixtureExercise.Run(exerciseModule,exerciseArchive,exerciseRoot);
     else if(args is ["verify-recipes",var recipeModule,var recipeStage,var originals,var recipeOutput])
@@ -311,7 +313,7 @@ try
         }
         Json.Write(Path.Combine(reconstructedRoot,"recipe-report.json"),new{status="PASS",files=module.Files.Count,scope="Exact preimage and final SHA256; read-only originals; not a public license or game acceptance",steamAccess="NONE"});Console.WriteLine("PASS reconstructed exact files: "+module.Files.Count);
     }
-    else throw new ArgumentException("Commands: require-idle ROOT | install-managed SIGNED PUBLIC GAME ROOT BUNDLE STATE LANGUAGE [DARKNESS_PNG_ZIP] | exercise-darkness SIGNED PUBLIC BUNDLE ORIGINALS artifacts/FRESH_FIXTURE | verify-darkness-textures ZIP | prepare-audio-tools | keygen PRIVATE.pem PUBLIC.pem | sign CATALOG.json PRIVATE.pem OUTPUT.json | verify SIGNED.json PUBLIC.pem | pack MODULE.json STAGE OUTPUT.zip | exercise MODULE.json ARCHIVE.zip artifacts/FRESH_FIXTURE | verify-recipes MODULE.json STAGE ORIGINALS artifacts/FRESH_OUTPUT");
+    else throw new ArgumentException("Commands: require-idle ROOT | install-managed SIGNED PUBLIC GAME ROOT BUNDLE STATE LANGUAGE [DARKNESS_PNG_ZIP] | exercise-darkness SIGNED PUBLIC BUNDLE ORIGINALS artifacts/FRESH_FIXTURE | verify-darkness-textures ZIP | prepare-audio-tools | keygen PRIVATE.pem PUBLIC.pem | sign CATALOG.json PRIVATE.pem OUTPUT.json | verify SIGNED.json PUBLIC.pem | pack MODULE.json STAGE OUTPUT.zip | exercise-upgrade OLD.json OLD.zip MODULE.json ARCHIVE.zip artifacts/FRESH_FIXTURE | exercise MODULE.json ARCHIVE.zip artifacts/FRESH_FIXTURE | verify-recipes MODULE.json STAGE ORIGINALS artifacts/FRESH_OUTPUT");
 }
 catch(Exception e){Console.Error.WriteLine(e.GetType().Name+": "+e.Message);Environment.ExitCode=1;}
 

@@ -153,14 +153,16 @@ internal static class FixtureExercise
         var exe=Path.Combine(root,"Binaries/Singularity.exe");File.WriteAllText(exe,Marker);
         // Preview promotion exists ONLY inside this synthetic CLI exercise. Production plans remain gated.
         var module=Json.Read<ModuleManifest>(modulePath) with{State="stable"};
-        var plan=new InstallPlan("fixture",module.Version,root,Paths.Hash(exe),new("en","en","en",[module.Id]),[module]);
+        var bl3=module.Files.SingleOrDefault(f=>f.Kind=="ini"&&Paths.Same(f.Path,Borderlands3Runtime.Profile));
+        var gameId=bl3 is null?"fixture":Borderlands3Runtime.GameId;
+        var plan=new InstallPlan(gameId,module.Version,root,Paths.Hash(exe),new("en","en","en",[module.Id]),[module]);
         var installer=new TransactionInstaller(Path.Combine(root,"fixture-state"),new Guard());
         var archives=new Dictionary<string,string>{{module.Id,Path.GetFullPath(archive)}};
         if(previousModule is not null && previousArchive is not null)
         {
             var old=Json.Read<ModuleManifest>(previousModule) with{State="stable"};
             if(old.Id!=module.Id || old.Version==module.Version)throw new IOException("Expected two versions of the same module");
-            var first=new InstallPlan("fixture",old.Version,root,Paths.Hash(exe),new("en","en","en",[old.Id]),[old]);
+            var first=new InstallPlan(gameId,old.Version,root,Paths.Hash(exe),new("en","en","en",[old.Id]),[old]);
             await installer.InstallAsync(first,new(){{old.Id,Path.GetFullPath(previousArchive)}},null,default);
             if(installer.Verify(root).Count!=0)throw new IOException("Predecessor verification failed");
             bool interrupted=false;
@@ -170,16 +172,31 @@ internal static class FixtureExercise
             foreach(var file in old.Files.Where(x=>x.Kind=="copy"))
                 if(!Paths.Same(Paths.Hash(Paths.Safe(root,file.Path)),file.Sha256))throw new IOException("Old bytes lost during rollback");
             Console.WriteLine($"PASS {old.Version} install and interrupted update rollback");
+            if(bl3 is not null)File.WriteAllText(Paths.Safe(root,bl3.Path),"");
         }
         await installer.InstallAsync(plan,archives,null,default);
         if(installer.Verify(root).Count!=0)throw new IOException("Initial installed content verification failed");
         foreach(var file in module.Files.Where(x=>x.Kind=="copy"))
             if(!Paths.Same(Paths.Hash(Paths.Safe(root,file.Path)),file.Sha256))throw new IOException("Requested bytes absent");
         await installer.InstallAsync(plan,archives,null,default);
+        if(bl3 is not null)
+        {
+            var profile=Paths.Safe(root,bl3.Path);
+            var ini=new IniDocument(File.ReadAllText(profile));
+            if(bl3.IniValues is not {Count:>0} || bl3.IniValues.Any(pair=>ini.Get(pair.Key)!=pair.Value))
+                throw new IOException("Incomplete BL3 profile after install or upgrade");
+            File.WriteAllText(profile,"");
+        }
         var copied=module.Files.First(x=>x.Kind=="copy");File.WriteAllText(Paths.Safe(root,copied.Path),"SIMULATED DAMAGE");
         if(installer.Verify(root).Count==0)throw new IOException("Damage was not detected");
         await installer.InstallAsync(plan,archives,null,default,repair:true);
         if(installer.Verify(root).Count!=0)throw new IOException("Repair verification failed");
+        if(bl3 is not null)
+        {
+            var ini=new IniDocument(File.ReadAllText(Paths.Safe(root,bl3.Path)));
+            if(bl3.IniValues!.Any(pair=>ini.Get(pair.Key)!=pair.Value))throw new IOException("Incomplete BL3 profile after blank INI repair");
+            Console.WriteLine($"PASS {bl3.IniValues!.Count} BL3 settings restored from an empty INI");
+        }
         installer.Uninstall(root,default);
         if(module.Files.Any(x=>File.Exists(Paths.Safe(root,x.Path))))throw new IOException("Uninstall left owned payload behind");
         if(File.ReadAllText(exe)!=Marker)throw new IOException("Fixture EXE changed");

@@ -335,6 +335,35 @@ await Test("foreign mod and external edits preserved",async()=>
 {
     var f=Fixture();var m=Package(f);var target=Path.Combine(f.Root,"Binaries","trilex-test.dll");File.WriteAllText(target,"OTHER-MOD");await Reject(()=>f.Installer.InstallAsync(f.Plan(m),Archives(f,m),null,default));Assert(File.ReadAllText(target)=="OTHER-MOD");File.Delete(target);await f.Installer.InstallAsync(f.Plan(m),Archives(f,m),null,default);File.WriteAllText(target,"USER-EDIT");var kept=f.Installer.Uninstall(f.Root,default);Assert(kept.Count==1&&File.ReadAllText(target)=="USER-EDIT"&&f.Installer.Receipt(f.Root) is null);
 });
+await Test("BL3 empty or missing managed INI is rebuilt without resetting a surviving edit",async()=>
+{
+    foreach(var damage in new[]{"empty","missing","partial","blank","nul"})
+    {
+        var f=Fixture();var seed=Package(f);
+        var m=seed with { Files=seed.Files.Select(x=>x.Kind!="ini"?x:x with {
+            Path=Borderlands3Runtime.Profile,IniValues=new(){["Experimental/ObservePresent"]="1",["Experimental/BWeaponButton"]="1",["OpenXR/RuntimeManifest"]=""}
+        }).ToList() };
+        var plan=f.Plan(m) with {GameId=Borderlands3Runtime.GameId};
+        var a=Archives(f,m);var target=Paths.Safe(f.Root,Borderlands3Runtime.Profile);
+        await f.Installer.InstallAsync(plan,a,null,default);
+        if(damage=="missing")File.Delete(target);
+        else File.WriteAllText(target,damage switch {
+            "partial"=>"[Experimental]\nBWeaponButton=0\n[Custom]\nKeep=yes\n",
+            "blank"=>" \r\n\t", "nul"=>new string('\0',32),_=>""});
+        Assert(f.Installer.Verify(f.Root).Contains(Borderlands3Runtime.Profile));
+        if(damage=="empty"||damage=="partial")await f.Installer.InstallAsync(plan,a,null,default);
+        else await f.Installer.RepairAsync(plan,a,null,default);
+        var doc=new IniDocument(File.ReadAllText(target));
+        Assert(doc.Get("Experimental/ObservePresent")=="1" && !File.ReadAllText(target).Contains('\0'),damage+" did not restore startup flags");
+        Assert(doc.Get("OpenXR/RuntimeManifest")=="","empty value is a valid manifest");
+        Assert(doc.Get("Experimental/BWeaponButton")==(damage=="partial"?"0":"1"));
+        Assert(f.Installer.Verify(f.Root).Count==0);
+        await f.Installer.InstallAsync(plan,a,null,default);
+        if(damage=="partial"){
+            doc=new(File.ReadAllText(target));Assert(doc.Get("Experimental/BWeaponButton")=="0"&&doc.Get("Custom/Keep")=="yes");
+        }
+    }
+});
 await Test("game reinstalled outside installer: repair, uninstall and fresh install still work",async()=>
 {
     var f=Fixture();var m=Package(f);await f.Installer.InstallAsync(f.Plan(m),Archives(f,m),null,default);

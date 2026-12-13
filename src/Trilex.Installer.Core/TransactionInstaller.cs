@@ -87,13 +87,27 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
             if(!repair && old is not null && file.Kind!="ini" && !Paths.Same(live,old.InstalledHash) && live is not null && !Paths.Same(live,old.OriginalHash))throw new IOException("Modified installed file: "+path+"; use Repair explicitly");
             if(old is null && live is not null){var backup=Paths.Safe(state,originalBackup);Directory.CreateDirectory(Path.GetDirectoryName(backup)!);Paths.AtomicCopy(target,backup);}
             var prepared=Paths.Safe(txn,"prepared/"+path);Dictionary<string,string>? installedIni=null;Dictionary<string,string?>? originalIni=null;
+            var rebuiltProfile=false;
             if(file.Kind=="ini")
             {
-                var ini=new IniDocument(File.Exists(target)?File.ReadAllText(target):"");installedIni=[];originalIni=old?.OriginalIniValues is null?[]:new(old.OriginalIniValues);
+                var bl3=plan.GameId==Borderlands3Runtime.GameId && Paths.Same(path,Borderlands3Runtime.Profile);
+                var text=File.Exists(target)?File.ReadAllText(target):"";
+                // Win32 stops reading at the first NUL. Rebuild blank profiles, but do
+                // not discard a partially readable profile containing player data.
+                if(bl3&&string.IsNullOrWhiteSpace(text.Replace("\0",""))){text="";rebuiltProfile=true;}
+                if(bl3&&text.Contains('\0'))throw new InvalidDataException("Corrupt Borderlands3VR.ini contains embedded NULs. Back up the file and repair the text first.");
+                var ini=new IniDocument(text);installedIni=[];originalIni=old?.OriginalIniValues is null?[]:new(old.OriginalIniValues);
                 foreach(var (key,value) in file.IniValues??throw new InvalidDataException("INI values missing"))
                 {
                     var current=ini.Get(key);
-                    if(old?.IniValues?.TryGetValue(key,out var prior)==true && current!=prior){originalIni.Remove(key);continue;}
+                    // An absent BL3 key needs the signed default. Existing overrides
+                    // remain user-owned even after a previous repair dropped ownership.
+                    if(bl3 && old is not null)
+                    {
+                        if(current is not null && (old.IniValues?.TryGetValue(key,out var managed)!=true || current!=managed))
+                            continue;
+                    }
+                    else if(old?.IniValues?.TryGetValue(key,out var prior)==true && current!=prior){originalIni.Remove(key);continue;}
                     if(!originalIni.ContainsKey(key))originalIni[key]=current;
                     ini.Set(key,value);installedIni[key]=value;
                 }
@@ -125,7 +139,7 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
             DarknessLanguageSettings.ApplyPrepared(plan,file,prepared);
             var after=Paths.Hash(prepared);
             if(file.Kind=="recipe"&&!Paths.Same(after,file.Sha256)&&!warnings.Any(w=>Paths.Same(w.Path,path)&&Paths.Same(w.ActualSha256,after)))throw new InvalidDataException("Reconstructed file changed after approval: "+path);
-            var pristine=old is null || old.CanRestoreWhole&&Paths.Same(live,old.InstalledHash);
+            var pristine=old is null || old.CanRestoreWhole&&(rebuiltProfile||Paths.Same(live,old.InstalledHash));
             ownership.Add(new(path,original,originalBackup,after,file.Kind,installedIni,originalIni,pristine));edits.Add((path,prepared));
             progress?.Report(new("Prepare",path,edits.Count,files.Count));
         }
@@ -202,7 +216,13 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
             if(file.Kind=="ini")
             {
                 if(!File.Exists(target)){failures.Add(file.Path);continue;}
-                var ini=new IniDocument(File.ReadAllText(target));if((file.IniValues??[]).Any(p=>ini.Get(p.Key)!=p.Value))failures.Add(file.Path);
+                var text=File.ReadAllText(target);
+                var ini=new IniDocument(text);
+                // Receipts produced by a failed legacy repair may have *zero* keys.
+                if(receipt.GameId==Borderlands3Runtime.GameId && Paths.Same(file.Path,Borderlands3Runtime.Profile)
+                    && (text.Contains('\0') || ini.Get("Experimental/ObservePresent") is null))
+                    failures.Add(file.Path);
+                else if((file.IniValues??[]).Any(p=>ini.Get(p.Key)!=p.Value))failures.Add(file.Path);
             }
             else if(!Paths.Same(Paths.HashOrNull(target),file.InstalledHash))failures.Add(file.Path);
         }

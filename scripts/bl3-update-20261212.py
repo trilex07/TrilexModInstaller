@@ -19,15 +19,18 @@ parser=argparse.ArgumentParser(description=__doc__)
 for name in ('root','previous','tools','steam','epic'):
     parser.add_argument('--'+name,required=True,type=Path)
 versions=parser.add_mutually_exclusive_group()
+versions.add_argument('--currency',action='store_true',help='Update BL3 2026.12.13 to 2026.12.18 on installer 1.1.14')
 versions.add_argument('--inventory',action='store_true',help='Repackage 2026.12.12b for installer 1.1.14')
 versions.add_argument('--feedback',action='store_true',help='Update only the DLLs from 2026.12.12 to 2026.12.12b')
 args=parser.parse_args()
 old_version,version=('2026.12.12','2026.12.12b') if args.feedback else ('2026.12.09c','2026.12.12')
 base=120 if args.feedback else 112
 tag='installer-1.1.13'
-if args.inventory:
+if args.currency:
+    old_version,version,base,tag='2026.12.13','2026.12.18',132,'installer-1.1.14'
+elif args.inventory:
     old_version,version,base,tag='2026.12.12b','2026.12.13',124,'installer-1.1.14'
-if args.feedback or args.inventory:
+if args.feedback or args.inventory or args.currency:
     opts={}  # Keep the existing gesture bindings and player INI defaults.
 
 root=args.root.resolve()
@@ -66,11 +69,13 @@ for channel in range(1,5):
         assert b'SIM_WALK_ONLY' not in dll and b'LABONLY' not in dll
         for switch in ('RigidSyncHeading','MissionArrowText','XrFoveatedDLAA','VrDamageTrails'):
             assert switch.encode('utf-16-le') in dll
-        if args.inventory:
+        if args.inventory or args.currency:
             assert b"hold -> inventory requested" in dll
-        if args.feedback or args.inventory:
+        if args.feedback or args.inventory or args.currency:
             for setting in ('SeatedMode','SeatedBeltBelowCm','ShoulderWeaponSwitch'):
                 assert setting.encode('utf-16-le') in dll
+        if args.currency:
+            assert b"uiStencil=" in dll and b"DX12 VRS" in dll
         swaps=0
         with zipfile.ZipFile(previous) as z:
             for f in mod['files']:
@@ -90,12 +95,14 @@ for channel in range(1,5):
         assert swaps==1
         [ini]=[f['iniValues'] for f in mod['files'] if f['kind']=='ini']
         assert all(ini['Experimental/'+k]=='1' for k in ('RigidGameplayCamera','MoveRelativeToHead','BodyFollowHeadYaw'))
-        if args.inventory:
+        if args.inventory or args.currency:
             assert all(ini['Experimental/'+k]=='1' for k in ('BWeaponButton','WeaponWheel','DriveXrInput','ObservePresent','UseD3D12'))
+        if args.currency:
+            assert all(ini['Experimental/'+k]=='1' for k in ('CanvasUiToBackbuffer','WristHudLootClip'))
         for k,v in opts.items():
             assert ini.get('Experimental/'+k)==('0' if k=='XrHsfgFarSilhouetteDamp' else None)
             ini['Experimental/'+k]=str(v)
-        if not tail and not (args.feedback or args.inventory):
+        if not tail and not (args.feedback or args.inventory or args.currency):
             ini['Experimental/XrFoveatedDLAAArea']='36'
         mod['version']=mod['version'].replace(old_version,version)
         assert mod['version'].startswith(version+'-')

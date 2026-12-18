@@ -15,6 +15,15 @@ In Trilex Mod Installer 1.1.14, refresh the catalog and update Borderlands 3 VR
 for your store. The [release notes](releases/bl3-20261218.md) cover the
 currency, inventory and wrist HUD changes.
 
+To follow SteamVR resolution on PSVR2, use **VR Settings → Graphics →
+Resolution → Auto (100%)**. Restart the game and check **Active now** on the
+same page. Auto uses the active OpenXR runtime's recommended size. If you
+select a specific pixel width, the mod keeps that width instead. The
+2026.12.18 profile used 2750 px per eye. The 2026.12.18b profile switches
+that managed default to Auto. An edited width that differs from the previous
+managed value is preserved. If you manually chose exactly 2750, reselect it
+after updating.
+
 On supported NVIDIA hardware with the DLSS package, select **DLAA** under
 **VR Settings → Graphics**. Switch on **DLAA Foveation**, pick the area per
 eye (20–60%) and restart. Without valid gaze data the area stays centered.

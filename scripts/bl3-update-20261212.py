@@ -1,5 +1,5 @@
 """Repackage a signed public BL3 archive set. Keep all other games and store-specific files."""
-import argparse, base64, copy, hashlib, json, zipfile, subprocess
+import argparse, base64, copy, hashlib, json, shutil, zipfile, subprocess
 from pathlib import Path
 def digest(b):
     return hashlib.sha256(b).hexdigest()
@@ -16,9 +16,12 @@ opts = dict(RigidCameraHoldYaw=1, RigidSyncHeading=1, WristHudLootClip=1, WristH
             ScreenOnlyStaleMs=1000, XrPresenterPacePairs=1, XrFrameGenTimedBlend=1,
             XrHsfgFarSilhouetteDamp=1, XrHsfgReleaseVacatedNear=1)
 parser=argparse.ArgumentParser(description=__doc__)
-for name in ('root','previous','tools','steam','epic'):
+for name in ('root','previous','tools'):
     parser.add_argument('--'+name,required=True,type=Path)
+for store in ('steam','epic'):
+    parser.add_argument('--'+store,type=Path)
 versions=parser.add_mutually_exclusive_group()
+versions.add_argument('--auto-resolution',action='store_true',help='Use OpenXR eye size in the 2026.12.18b profiles and reuse the verified 2026.12.18 ZIPs')
 versions.add_argument('--currency',action='store_true',help='Update BL3 2026.12.13 to 2026.12.18 on installer 1.1.14')
 versions.add_argument('--inventory',action='store_true',help='Repackage 2026.12.12b for installer 1.1.14')
 versions.add_argument('--feedback',action='store_true',help='Update only the DLLs from 2026.12.12 to 2026.12.12b')
@@ -26,7 +29,13 @@ args=parser.parse_args()
 old_version,version=('2026.12.12','2026.12.12b') if args.feedback else ('2026.12.09c','2026.12.12')
 base=120 if args.feedback else 112
 tag='installer-1.1.13'
-if args.currency:
+if args.auto_resolution:
+    if args.steam or args.epic:
+        parser.error('This profile-only update cannot replace game DLLs')
+    old_version,version,base,tag='2026.12.18','2026.12.18b',136,'installer-1.1.14-bl3-20261218b'
+elif not args.steam or not args.epic:
+    parser.error('Both --steam and --epic are required for DLL updates')
+elif args.currency:
     old_version,version,base,tag='2026.12.13','2026.12.18',132,'installer-1.1.14'
 elif args.inventory:
     old_version,version,base,tag='2026.12.12b','2026.12.13',124,'installer-1.1.14'
@@ -62,6 +71,23 @@ for channel in range(1,5):
             profile['modules']=[after]
             continue
         before=copy.deepcopy(mod)
+        if args.auto_resolution:
+            # Settings live in signed catalogs. The binaries and assets are unchanged.
+            [ini]=[f['iniValues'] for f in mod['files'] if f['kind']=='ini']
+            if (ini.get('Experimental/XrEyeWidth')!='2750' or
+                    ini.get('Experimental/StereoEyeSizedTarget')!='1' or
+                    not mod['version'].startswith(old_version+'-')):
+                raise ValueError(f'Unexpected profile in {name} for {store}')
+            ini['Experimental/XrEyeWidth']='0'
+            mod['version']=version+mod['version'][len(old_version):]
+            archive=dist/previous.name.replace('20261218','20261218b')
+            mod['downloadUrl']=f'https://github.com/trilex07/TrilexModInstaller/releases/download/{tag}/{archive.name}'
+            shutil.copyfile(previous,archive)
+            if digest(archive.read_bytes())!=mod['archiveSha256'].lower():
+                raise ValueError('Package hash mismatch: '+archive.name)
+            Path(str(archive)+'.module.json').write_text(json.dumps(mod,ensure_ascii=False,indent=2),encoding='utf-8')
+            packed[key]=before,mod
+            continue
         work=root/key
         stage=work/'stage'
         stage.mkdir(parents=True,exist_ok=True)

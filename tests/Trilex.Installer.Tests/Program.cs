@@ -335,6 +335,34 @@ await Test("foreign mod and external edits preserved",async()=>
 {
     var f=Fixture();var m=Package(f);var target=Path.Combine(f.Root,"Binaries","trilex-test.dll");File.WriteAllText(target,"OTHER-MOD");await Reject(()=>f.Installer.InstallAsync(f.Plan(m),Archives(f,m),null,default));Assert(File.ReadAllText(target)=="OTHER-MOD");File.Delete(target);await f.Installer.InstallAsync(f.Plan(m),Archives(f,m),null,default);File.WriteAllText(target,"USER-EDIT");var kept=f.Installer.Uninstall(f.Root,default);Assert(kept.Count==1&&File.ReadAllText(target)=="USER-EDIT"&&f.Installer.Receipt(f.Root) is null);
 });
+await Test("BL3 Auto resolution upgrades a managed default but preserves a player override",async()=>
+{
+    const string key="Experimental/XrEyeWidth";
+    foreach(var width in new[]{"2750","2450","0"})
+    {
+        var f=Fixture();
+        var seed=Package(f);
+        ModuleManifest Profile(string version,string value)=>seed with
+        {
+            Version=version,
+            Files=seed.Files.Select(x=>x.Kind!="ini"?x:x with {
+                Path=Borderlands3Runtime.Profile,IniValues=new(){[key]=value,["Experimental/ObservePresent"]="1"}
+            }).ToList()
+        };
+        var first=f.Plan(Profile("2026.12.18","2750")) with {GameId=Borderlands3Runtime.GameId};
+        var next=f.Plan(Profile("2026.12.18b","0")) with {GameId=Borderlands3Runtime.GameId};
+        var archives=Archives(f,seed);
+        var target=Paths.Safe(f.Root,Borderlands3Runtime.Profile);
+        await f.Installer.InstallAsync(first,archives,null,default);
+        Assert(new IniDocument(File.ReadAllText(target)).Get(key)=="2750");
+        File.WriteAllText(target,$"[Experimental]\nXrEyeWidth = {width}\n[Custom]\nKeep=yes\n");
+        await f.Installer.InstallAsync(next,archives,null,default);
+        await f.Installer.RepairAsync(next,archives,null,default);
+        var doc=new IniDocument(File.ReadAllText(target));
+        Assert(doc.Get(key)==(width=="2750"?"0":width),"unexpected resolution after update and repair");
+        Assert(doc.Get("Custom/Keep")=="yes" && f.Installer.Verify(f.Root).Count==0);
+    }
+});
 await Test("BL3 empty or missing managed INI is rebuilt without resetting a surviving edit",async()=>
 {
     foreach(var damage in new[]{"empty","missing","partial","blank","nul"})

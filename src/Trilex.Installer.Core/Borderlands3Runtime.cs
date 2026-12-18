@@ -2,6 +2,10 @@ namespace Trilex.Installer.Core;
 
 public static class Borderlands3Runtime
 {
+    public const string FrameGenBackend = "Experimental/XrFrameGenBackend";
+    // Extrap (1) was retired. Never toggle XrFrameGen or the player's pacing settings here.
+    public static bool IsRetiredBackend(string? value) => value == "1";
+
     public const string GameId = "borderlands3";
     public const string Bin = "OakGame/Binaries/Win64/";
     public const string Executable = Bin + "Borderlands3.exe";

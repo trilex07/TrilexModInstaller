@@ -97,14 +97,23 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
                 if(bl3&&string.IsNullOrWhiteSpace(text.Replace("\0",""))){text="";rebuiltProfile=true;}
                 if(bl3&&text.Contains('\0'))throw new InvalidDataException("Corrupt Borderlands3VR.ini contains embedded NULs. Back up the file and repair the text first.");
                 var ini=new IniDocument(text);installedIni=[];originalIni=old?.OriginalIniValues is null?[]:new(old.OriginalIniValues);
-                foreach(var (key,value) in file.IniValues??throw new InvalidDataException("INI values missing"))
+                var requested=file.IniValues??throw new InvalidDataException("INI values missing");
+                const string backendKey=Borderlands3Runtime.FrameGenBackend;
+                // Old catalogs can omit the setting. Keep the migration on repeated installs
+                // instead of treating the migrated key as deselected and restoring Extrap.
+                if(bl3 && !requested.ContainsKey(backendKey) && ini.Get(backendKey) is "1" or "2")
+                    requested=new(requested,StringComparer.OrdinalIgnoreCase){[backendKey]="2"};
+                foreach(var (key,requestedValue) in requested)
                 {
                     var current=ini.Get(key);
+                    var backend=bl3 && key.Equals(backendKey,StringComparison.OrdinalIgnoreCase);
+                    var migrate=backend && Borderlands3Runtime.IsRetiredBackend(current);
+                    var value=backend && (migrate || Borderlands3Runtime.IsRetiredBackend(requestedValue))?"2":requestedValue;
                     // An absent BL3 key needs the signed default. Existing overrides
                     // remain user-owned even after a previous repair dropped ownership.
                     if(bl3 && old is not null)
                     {
-                        if(current is not null && (old.IniValues?.TryGetValue(key,out var managed)!=true || current!=managed))
+                        if(!migrate && current is not null && (old.IniValues?.TryGetValue(key,out var managed)!=true || current!=managed))
                             continue;
                     }
                     else if(old?.IniValues?.TryGetValue(key,out var prior)==true && current!=prior){originalIni.Remove(key);continue;}
@@ -112,7 +121,7 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
                     ini.Set(key,value);installedIni[key]=value;
                 }
                 // Remove deselected settings with three-way preservation.
-                if(old?.IniValues is not null)foreach(var (key,value) in old.IniValues)if(!file.IniValues.ContainsKey(key) && ini.Get(key)==value){ini.Set(key,old.OriginalIniValues?.GetValueOrDefault(key));originalIni.Remove(key);}
+                if(old?.IniValues is not null)foreach(var (key,value) in old.IniValues)if(!requested.ContainsKey(key) && ini.Get(key)==value){ini.Set(key,old.OriginalIniValues?.GetValueOrDefault(key));originalIni.Remove(key);}
                 Paths.AtomicBytes(prepared,Encoding.UTF8.GetBytes(ini.ToString()));
             }
             else if(file.Kind=="recipe")
@@ -220,7 +229,8 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
                 var ini=new IniDocument(text);
                 // Receipts produced by a failed legacy repair may have *zero* keys.
                 if(receipt.GameId==Borderlands3Runtime.GameId && Paths.Same(file.Path,Borderlands3Runtime.Profile)
-                    && (text.Contains('\0') || ini.Get("Experimental/ObservePresent") is null))
+                    && (text.Contains('\0') || ini.Get("Experimental/ObservePresent") is null ||
+                        Borderlands3Runtime.IsRetiredBackend(ini.Get(Borderlands3Runtime.FrameGenBackend))))
                     failures.Add(file.Path);
                 else if((file.IniValues??[]).Any(p=>ini.Get(p.Key)!=p.Value))failures.Add(file.Path);
             }

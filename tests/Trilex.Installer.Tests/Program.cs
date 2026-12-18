@@ -335,6 +335,50 @@ await Test("foreign mod and external edits preserved",async()=>
 {
     var f=Fixture();var m=Package(f);var target=Path.Combine(f.Root,"Binaries","trilex-test.dll");File.WriteAllText(target,"OTHER-MOD");await Reject(()=>f.Installer.InstallAsync(f.Plan(m),Archives(f,m),null,default));Assert(File.ReadAllText(target)=="OTHER-MOD");File.Delete(target);await f.Installer.InstallAsync(f.Plan(m),Archives(f,m),null,default);File.WriteAllText(target,"USER-EDIT");var kept=f.Installer.Uninstall(f.Root,default);Assert(kept.Count==1&&File.ReadAllText(target)=="USER-EDIT"&&f.Installer.Receipt(f.Root) is null);
 });
+await Test("BL3 update and repair retire backend 1 without enabling frame generation",async()=>
+{
+    const string key=Borderlands3Runtime.FrameGenBackend;
+    foreach(var scenario in new[]{"update","repair","lost-owner","legacy-default","old-catalog","absent-key","explicit-zero","already-current"})
+    {
+        var f=Fixture();var seed=Package(f);
+        InstallPlan Plan(string version,string? backend)
+        {
+            var values=new Dictionary<string,string>{{"Experimental/ObservePresent","1"},{"Experimental/XrFrameGen","1"},{"Experimental/XrHalfRate","2"}};
+            if(backend!=null)values[key]=backend;
+            var mod=seed with {Version=version, Files=seed.Files.Select(x=>x.Kind!="ini"?x:x with {
+                Path=Borderlands3Runtime.Profile,IniValues=values
+            }).ToList()};
+            return f.Plan(mod) with {GameId=Borderlands3Runtime.GameId};
+        }
+        var a=Archives(f,seed);
+        var target=Paths.Safe(f.Root,Borderlands3Runtime.Profile);
+        await f.Installer.InstallAsync(Plan("v1","2"),a,null,default);
+        var original=scenario=="explicit-zero"?"0":scenario=="already-current"?"2":"1";
+        File.WriteAllText(target,$"[Experimental]\nObservePresent=1\nxrframegenbackend = {original}\nXrFrameGen=0\nXrHalfRate=0\n[Custom]\nKeep=yes\n");
+        var plan=Plan("v2",scenario=="old-catalog"?"1":scenario=="absent-key"?null:"2");
+        if(scenario is "lost-owner" or "legacy-default")
+        {
+            var receipt=f.Installer.Receipt(f.Root)!;
+            var owned=receipt.Files.Single(x=>x.Path==Borderlands3Runtime.Profile).IniValues!;
+            if(scenario=="lost-owner")owned.Remove(key);else owned[key]="1";
+            owned["Experimental/XrFrameGen"]="0";owned["Experimental/XrHalfRate"]="0";
+            Json.Write(Path.Combine(f.Installer.StateDirectory(f.Root),"installed.json"),receipt);
+            Assert(f.Installer.Verify(f.Root).Contains(Borderlands3Runtime.Profile));
+            // Same-catalog repair would otherwise silently return without touching an unmanaged 1.
+            plan=plan with {Modules=plan.Modules.Select(m=>m with {Files=m.Files.Select(x=>x.Kind!="ini"?x:x with {
+                IniValues=new(x.IniValues!){["Experimental/XrFrameGen"]="0",["Experimental/XrHalfRate"]="0"}
+            }).ToList()}).ToList()};
+        }
+        if(scenario is "repair" or "lost-owner" or "legacy-default")await f.Installer.RepairAsync(plan,a,null,default);
+        else await f.Installer.InstallAsync(plan,a,null,default);
+        Assert(f.Installer.Verify(f.Root).Count==0,scenario);
+        await f.Installer.InstallAsync(plan,a,null,default);
+        Assert(f.Installer.Verify(f.Root).Count==0,scenario);
+        var doc=new IniDocument(File.ReadAllText(target));
+        Assert(doc.Get(key)==(original=="0"?"0":"2"),scenario);
+        Assert(doc.Get("Experimental/XrFrameGen")=="0"&&doc.Get("Experimental/XrHalfRate")=="0"&&doc.Get("Custom/Keep")=="yes",scenario);
+    }
+});
 await Test("BL3 Auto resolution upgrades a managed default but preserves a player override",async()=>
 {
     const string key="Experimental/XrEyeWidth";

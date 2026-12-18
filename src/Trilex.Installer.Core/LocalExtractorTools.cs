@@ -14,9 +14,11 @@ public static class LocalExtractorTools
     public static bool Required(IEnumerable<ModuleManifest> modules)=>modules.SelectMany(m=>m.Files).SelectMany(f=>f.Recipe??[]).Any(p=>p.Source is "centurion-clip" or "centurion-shell" or "centurion-animation");
     public static string Resolve()
     {
-        foreach(var pair in Files){var file=Paths.Safe(Cache,pair.Key);if(!File.Exists(file)||!Paths.Same(Paths.Hash(file),pair.Value))throw new InvalidDataException("Pinned UE Viewer cache missing or modified; prepare extractor tools first");}
-        foreach(var name in new[]{"LICENSE.txt","readme.txt"})if(!File.Exists(Paths.Safe(Cache,name)))throw new InvalidDataException("UE Viewer notices missing");
-        return Paths.Safe(Cache,"umodel.exe");
+        var adjacent=Path.Combine(AppContext.BaseDirectory,"tools","ueviewer");
+        var folder=Directory.Exists(adjacent)?adjacent:Cache;
+        foreach(var pair in Files){var file=Paths.Safe(folder,pair.Key);if(!File.Exists(file)||!Paths.Same(Paths.Hash(file),pair.Value))throw new InvalidDataException("Pinned UE Viewer cache missing or modified; prepare extractor tools first");}
+        foreach(var name in new[]{"LICENSE.txt","readme.txt"})if(!File.Exists(Paths.Safe(folder,name)))throw new InvalidDataException("UE Viewer notices missing");
+        return Paths.Safe(folder,"umodel.exe");
     }
     public static void Import(string archive)
     {

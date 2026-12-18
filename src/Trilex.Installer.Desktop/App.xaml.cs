@@ -3,7 +3,7 @@ using System.Windows;
 namespace Trilex.Installer.Desktop;
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         if(e.Args is ["--psvr2-client-smoke",var clientOutput])
@@ -22,6 +22,28 @@ public partial class App : Application
             }
             catch(Exception ex){File.WriteAllText(Path.GetFullPath(clientOutput)+".failure.txt",ex.ToString());Shutdown(1);}return;
         }
+        if(e.Args is ["--guided-export-smoke",var source,var outputFolder])
+        {
+            ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            try
+            {
+                var kit=Trilex.Installer.Core.Json.Read<ManualKit>(Path.Combine(AppContext.BaseDirectory,"manual-kit.json"));
+                using var vm=new InstallerViewModel(portable:true);
+                vm.SelectGame(kit.GameId);vm.ManualExport=true;vm.GameRoot=source;vm.SelectPackage(kit.Full);
+                vm.ExportParent=outputFolder;
+                await vm.ManualInstall(default);await vm.Execute(default);
+                Shutdown(0);
+            }
+            catch(Exception ex){File.WriteAllText(outputFolder+".failure.txt",ex.ToString());Shutdown(1);}
+            return;
+        }
+        if(e.Args is ["--guided-smoke",var guidedOutput])
+        {
+            ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            try{await GuidedSmoke.Run(guidedOutput);Shutdown(0);}
+            catch(Exception ex){File.WriteAllText(guidedOutput+".failure.txt",ex.ToString());Shutdown(1);}
+            return;
+        }
         if(e.Args is ["--render-smoke",var output])
         {
             ShutdownMode=ShutdownMode.OnExplicitShutdown;
@@ -34,6 +56,8 @@ public partial class App : Application
             catch(Exception ex){File.WriteAllText(receipt,ex.ToString());Shutdown(1);}return;
         }
         DispatcherUnhandledException+=(s,a)=>{MessageBox.Show(a.Exception.Message,"Trilex Mod Installer",MessageBoxButton.OK,MessageBoxImage.Error);a.Handled=true;};
-        new MainWindow().Show();
+        var marker=Path.Combine(AppContext.BaseDirectory,"manual-kit.json");
+        try { new GuidedWindow(File.Exists(marker)?Trilex.Installer.Core.Json.Read<ManualKit>(marker):null).Show(); }
+        catch(Exception ex){MessageBox.Show(ex.Message,"Trilex Mod Installer",MessageBoxButton.OK,MessageBoxImage.Error);Shutdown(1);}
     }
 }

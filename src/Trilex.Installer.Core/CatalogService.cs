@@ -37,8 +37,18 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         using var doc=JsonDocument.Parse(buffer.ToArray());var assets=doc.RootElement.GetProperty("assets");
         LatestReleaseTag=doc.RootElement.TryGetProperty("tag_name",out var tag)?tag.GetString():null;
         LatestReleasePage=doc.RootElement.TryGetProperty("html_url",out var page)&&page.GetString() is string html&&html.StartsWith("https://github.com/"+repository+"/releases/",StringComparison.Ordinal)?html:null;
-        var link=assets.EnumerateArray().Single(x=>x.GetProperty("name").GetString()=="catalog.signed.json").GetProperty("browser_download_url").GetString()??throw new InvalidDataException("Signed catalog not published");
-        return await FetchAsync(new Uri(link),ct); // Release metadata locates, but never authorizes the package. Pinned signature does.
+        var canonical=assets.EnumerateArray().Single(x=>x.GetProperty("name").GetString()=="catalog.signed.json");
+        Task<Catalog> ReadAsset(JsonElement asset)=>FetchAsync(new Uri(asset.GetProperty("browser_download_url").GetString()??throw new InvalidDataException("Missing catalog URL")),ct);
+        var current=await ReadAsset(canonical);
+        var versioned=assets.EnumerateArray().Select(asset=>
+        {
+            var match=System.Text.RegularExpressions.Regex.Match(asset.GetProperty("name").GetString()??"", @"^catalog-(\d+\.\d+\.\d+)\.signed\.json$");
+            return (asset,version:Version.TryParse(match.Groups[1].Value,out var version)?version:null);
+        }).Where(x=>x.version!=null).OrderByDescending(x=>x.version).FirstOrDefault();
+        if(versioned.version is null || !Version.TryParse(current.Version,out var baseline) || versioned.version<=baseline)return current;
+        var newer=await ReadAsset(versioned.asset);
+        if(!Version.TryParse(newer.Version,out var actual) || actual!=versioned.version)throw new InvalidDataException("Versioned catalog name and signed payload disagree");
+        return newer;
     }
     public async Task<Catalog> FetchAsync(Uri url,CancellationToken ct)
     {

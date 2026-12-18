@@ -50,7 +50,7 @@ internal static class Psvr2ClientSetup
     private const string FileNotice="""
 PSVR2 client runtime
 Toolkit CAPI loader: Copyright (c) 2026 Bnuuy Solutions, MIT.
-https://github.com/BnuuySolutions/PSVR2Toolkit (v1.0.0-experimental-3)
+https://github.com/BnuuySolutions/PSVR2Toolkit (v1.0.0-experimental-4; CAPI archive matches experimental-3)
 Darkness2VR bridge: Trilex / letsgosportsteam, MIT; adapted from
 KHARVOX, Copyright (c) 2026 CactusVRStudios, MIT.
 https://github.com/CactusVRStudios/KHARVOX

@@ -7,16 +7,22 @@ public sealed record ToolkitPackage(string Url, string Sha256, long Bytes);
 public sealed record ToolkitJournal(string Backup, Dictionary<string, string?> Previous, Dictionary<string, string> Expected);
 public static class Psvr2Toolkit
 {
-    public const string Version = "1.0.0-experimental-3";
+    public const string Version = "1.0.0-experimental-4";
+    public const string CalibrationVersion = "1.1.0";
     public const string CalibrationExe = "PSVR2Toolkit.UnitySetup.exe";
+    public const string DriverBin = "SteamVR_Plug-In/bin/win64";
+    public const string CapiRelative = "PSVR2Toolkit/CAPIApps-Windows/psvr2_toolkit_capi_loader.dll";
+    public const string LoaderName = "psvr2_toolkit_capi_loader.dll";
+    public const string AppPointer = "Trilex/PSVR2Toolkit/app.path";
+    public const string LoaderPointer = "Trilex/PSVR2Toolkit/loader.path";
     public static readonly ToolkitPackage Driver = new(
-        "https://github.com/BnuuySolutions/PSVR2Toolkit/releases/download/v1.0.0-experimental-3/PSVR2TK-win64-Windows.zip",
-        "e3eca6151c422bd7896bbfd08025b48ceac90e7b20a7f3362b89613ac2dd9bd0", 895585);
+        "https://github.com/BnuuySolutions/PSVR2Toolkit/releases/download/v1.0.0-experimental-4/PSVR2TK-win64-Windows.zip",
+        "43496b11bd9056c00ff91e51a0b8a4929025c1c078295597a9d7113bebe3df68", 903329);
     public static readonly ToolkitPackage Calibration = new(
         "https://github.com/BnuuySolutions/PSVR2Toolkit.UnitySetup/releases/download/v1.1.0/PSVR2Toolkit.UnitySetup-Windows.zip",
         "9fb240659188ae1c6549082592a8bd4943dd7ead689fe87278f4600647d62c7b", 47789591);
     public static readonly ToolkitPackage CapiApps = new(
-        "https://github.com/BnuuySolutions/PSVR2Toolkit/releases/download/v1.0.0-experimental-3/CAPIApps-Windows.zip",
+        "https://github.com/BnuuySolutions/PSVR2Toolkit/releases/download/v1.0.0-experimental-4/CAPIApps-Windows.zip",
         "79df77c32355946db0c5d02a4ca045998b912e746c3f60098b372bf2b41ed933", 1363067);
     public static readonly string[] DriverFiles = ["driver_playstation_vr2.dll", "libcrossipc.dll", "libusb-1.0.dll", "psvr2_toolkit_capi.dll"];
 
@@ -184,4 +190,139 @@ public static class Psvr2Toolkit
         }
         File.Delete(journal);
     }
+
+    public static bool IsAppRoot(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && File.Exists(Paths.Safe(path, DriverBin + "/driver_playstation_vr2.dll"));
+
+    public static bool IsToolkitDriver(string appRoot)
+    {
+        var bin = Paths.Safe(appRoot, DriverBin);
+        return File.Exists(Paths.Safe(bin, "driver_playstation_vr2_orig.dll")) &&
+            (File.Exists(Paths.Safe(bin, "psvr2_toolkit_capi.dll")) || File.Exists(Paths.Safe(bin, "libcrossipc.dll")));
+    }
+
+    public static ToolkitSight Inspect(IEnumerable<string> steamRoots, string localAppData)
+    {
+        var apps = Discover(steamRoots).ToList();
+        var remembered = ReadPointer(Paths.Safe(localAppData, AppPointer));
+        if (IsAppRoot(remembered) && !apps.Contains(remembered, StringComparer.OrdinalIgnoreCase)) apps.Insert(0, remembered!);
+        var loader = FindLoader(localAppData, apps);
+        return new ToolkitSight(apps.FirstOrDefault(), apps.Any(IsToolkitDriver), loader, apps.Count);
+    }
+
+    public static string? FindLoader(string localAppData, IEnumerable<string> appRoots)
+    {
+        var candidates = new List<string?>();
+        candidates.Add(ReadPointer(Paths.Safe(localAppData, LoaderPointer)));
+        candidates.Add(Paths.Safe(localAppData, Psvr2ClientRuntime.Loader));
+        foreach (var root in appRoots) candidates.Add(Paths.Safe(root, CapiRelative));
+        candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam", "steamapps", "common", "PlayStation VR2 App", CapiRelative.Replace('/', Path.DirectorySeparatorChar)));
+        foreach (var candidate in candidates)
+            if (!string.IsNullOrWhiteSpace(candidate) && File.Exists(candidate)) return Path.GetFullPath(candidate);
+        return null;
+    }
+
+    public static string? LoaderInFolder(string folder)
+    {
+        foreach (var relative in new[] { LoaderName, "CAPIApps-Windows/" + LoaderName, CapiRelative })
+        {
+            var path = Paths.Safe(folder, relative);
+            if (File.Exists(path)) return path;
+        }
+        return null;
+    }
+
+    // One path for every mod: the PlayStation VR2 App CAPI folder the games already
+    // hardcode, plus the per-user copy Wonderlands, Borderlands 3 and Darkness read.
+    public static string PublishLoader(string localAppData, string? appRoot, string sourceFile)
+    {
+        if (!File.Exists(sourceFile)) throw new IOException("PSVR2 Toolkit loader is missing: " + sourceFile);
+        var local = Paths.Safe(localAppData, Psvr2ClientRuntime.Loader);
+        CopyFile(sourceFile, local);
+        var chosen = local;
+        if (IsAppRoot(appRoot))
+        {
+            var capi = Paths.Safe(appRoot!, CapiRelative);
+            CopyFile(sourceFile, capi);
+            chosen = capi;
+            File.WriteAllText(Paths.Safe(localAppData, AppPointer), Path.GetFullPath(appRoot!));
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Paths.Safe(localAppData, LoaderPointer))!);
+        File.WriteAllText(Paths.Safe(localAppData, LoaderPointer), chosen);
+        return chosen;
+    }
+
+    public static int BindInstalledMods(IEnumerable<string> steamRoots, string loaderPath)
+    {
+        if (!File.Exists(loaderPath)) throw new IOException("PSVR2 Toolkit loader is missing: " + loaderPath);
+        var updated = 0;
+        foreach (var library in SteamRoots.Libraries(steamRoots))
+        {
+            var common = Path.Combine(library, "steamapps", "common");
+            if (!Directory.Exists(common)) continue;
+            IEnumerable<string> games;
+            try { games = Directory.EnumerateDirectories(common).ToList(); }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            foreach (var game in games)
+            {
+                updated += BindIni(TrySafe(game, "OakGame/Binaries/Win64/WonderlandsVR.ini"), "Haptics/ToolkitLoader", loaderPath);
+                updated += BindIni(TrySafe(game, "OakGame/Binaries/Win64/Borderlands3VR.ini"), "OpenXR/AdaptiveTriggerLoader", loaderPath);
+                updated += BindIni(TrySafe(game, "Bin64/RaptureVR.ini"), "RaptureVR/Psvr2ToolkitLoader", loaderPath);
+                foreach (var bin in new[] { "Binaries/Win32", "Binaries/Win64", "OakGame/Binaries/Win64", "Bin64", "CPPFPS/Binaries/Win64" })
+                {
+                    var dir = TrySafe(game, bin);
+                    if (dir is null || !Directory.Exists(dir)) continue;
+                    string[] bridges;
+                    try { bridges = Directory.GetFiles(dir, "PreSequelPsvr2Bridge.exe"); }
+                    catch (IOException) { continue; }
+                    catch (UnauthorizedAccessException) { continue; }
+                    if (bridges.Length == 0) continue;
+                    var beside = Paths.Safe(dir, LoaderName);
+                    var before = File.Exists(beside) ? Paths.Hash(beside) : null;
+                    CopyFile(loaderPath, beside);
+                    if (!Paths.Same(before, Paths.Hash(beside))) updated++;
+                }
+            }
+        }
+        return updated;
+    }
+
+    private static string? TrySafe(string root, string relative)
+    {
+        try { return Paths.Safe(root, relative); }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static int BindIni(string? iniPath, string key, string loaderPath)
+    {
+        if (iniPath is null || !File.Exists(iniPath)) return 0;
+        try
+        {
+            var ini = new IniDocument(File.ReadAllText(iniPath));
+            var current = ini.Get(key);
+            if (!string.IsNullOrWhiteSpace(current) && File.Exists(current)) return 0;
+            ini.Set(key, loaderPath);
+            File.WriteAllText(iniPath, ini.ToString());
+            return 1;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return 0; }
+    }
+
+    private static void CopyFile(string source, string destination)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        if (File.Exists(destination) && Paths.Same(Paths.Hash(destination), Paths.Hash(source))) return;
+        if (File.Exists(destination)) File.Copy(destination, destination + ".bak-trilex", true);
+        Paths.AtomicCopy(source, destination);
+    }
+
+    private static string? ReadPointer(string path)
+    {
+        if (!File.Exists(path)) return null;
+        var text = File.ReadAllText(path).Trim();
+        return text.IndexOfAny(['\r', '\n']) < 0 && Path.IsPathRooted(text) ? text : null;
+    }
 }
+
+public sealed record ToolkitSight(string? AppRoot, bool DriverInstalled, string? LoaderPath, int AppCount);

@@ -68,7 +68,9 @@ public static class LocalImageGenerator
         var helper=Paths.Safe(root,"_local-tools/"+hash[..16]+"/Trilex.AssetWorker.exe");
         if(!File.Exists(helper))Paths.AtomicBytes(helper,code);
         if(!Paths.Same(Paths.Hash(helper),hash))throw new InvalidDataException("Bundled image worker modified");
-        var temp=Paths.Safe(root,"_local-image-temp");Directory.CreateDirectory(temp);
+        // PyInstaller creates its own per-process directory under TEMP. A nested
+        // export staging path can exceed the bootloader's Win32 path limit.
+        var temp=Path.GetTempPath();
         var start=new ProcessStartInfo(helper){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Path.GetPathRoot(helper)!};
         start.Environment["TEMP"]=temp;start.Environment["TMP"]=temp;
         // The frozen Python bootloader uses the Win32 path API. A full transaction

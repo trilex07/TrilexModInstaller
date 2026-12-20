@@ -21,6 +21,7 @@ for name in ('root','previous','tools'):
 for store in ('steam','epic'):
     parser.add_argument('--'+store,type=Path)
 versions=parser.add_mutually_exclusive_group()
+versions.add_argument('--iron-bear',action='store_true',help='Update BL3 2026.12.18b to 2026.12.20 with unchanged installer profiles')
 versions.add_argument('--auto-resolution',action='store_true',help='Use OpenXR eye size in the 2026.12.18b profiles and reuse the verified 2026.12.18 ZIPs')
 versions.add_argument('--currency',action='store_true',help='Update BL3 2026.12.13 to 2026.12.18 on installer 1.1.14')
 versions.add_argument('--inventory',action='store_true',help='Repackage 2026.12.12b for installer 1.1.14')
@@ -35,11 +36,13 @@ if args.auto_resolution:
     old_version,version,base,tag='2026.12.18','2026.12.18b',136,'installer-1.1.14-bl3-20261218b'
 elif not args.steam or not args.epic:
     parser.error('Both --steam and --epic are required for DLL updates')
+elif args.iron_bear:
+    old_version,version,base,tag='2026.12.18b','2026.12.20',140,'installer-1.1.14-bl3-20261220'
 elif args.currency:
     old_version,version,base,tag='2026.12.13','2026.12.18',132,'installer-1.1.14'
 elif args.inventory:
     old_version,version,base,tag='2026.12.12b','2026.12.13',124,'installer-1.1.14'
-if args.feedback or args.inventory or args.currency:
+if args.feedback or args.inventory or args.currency or args.iron_bear:
     opts={}  # Keep the existing gesture bindings and player INI defaults.
 
 root=args.root.resolve()
@@ -97,10 +100,13 @@ for channel in range(1,5):
             assert switch.encode('utf-16-le') in dll
         if args.inventory or args.currency:
             assert b"hold -> inventory requested" in dll
-        if args.feedback or args.inventory or args.currency:
+        if args.feedback or args.inventory or args.currency or args.iron_bear:
             for setting in ('SeatedMode','SeatedBeltBelowCm','ShoulderWeaponSwitch'):
                 assert setting.encode('utf-16-le') in dll
-        if args.currency:
+        if args.iron_bear:
+            if b'Iron Bear exit weapon axis' not in dll or 'XrFoveatedDLSS5'.encode('utf-16-le') not in dll:
+                raise ValueError(f'Missing BL3 2026.12.20 features in {store} binary')
+        if args.currency or args.iron_bear:
             assert b"uiStencil=" in dll and b"DX12 VRS" in dll
         swaps=0
         with zipfile.ZipFile(previous) as z:
@@ -128,7 +134,7 @@ for channel in range(1,5):
         for k,v in opts.items():
             assert ini.get('Experimental/'+k)==('0' if k=='XrHsfgFarSilhouetteDamp' else None)
             ini['Experimental/'+k]=str(v)
-        if not tail and not (args.feedback or args.inventory or args.currency):
+        if not tail and not (args.feedback or args.inventory or args.currency or args.iron_bear):
             ini['Experimental/XrFoveatedDLAAArea']='36'
         mod['version']=mod['version'].replace(old_version,version)
         assert mod['version'].startswith(version+'-')
@@ -139,6 +145,17 @@ for channel in range(1,5):
         source.write_text(json.dumps(mod,ensure_ascii=False,indent=2),encoding='utf-8')
         subprocess.run([args.tools,'pack',source,stage,archive],check=True)
         after=json.loads(Path(str(archive)+'.module.json').read_bytes())
+        if args.iron_bear:
+            [original]=[f['iniValues'] for f in before['files'] if f['kind']=='ini']
+            [current]=[f['iniValues'] for f in after['files'] if f['kind']=='ini']
+            if current!=original or current.get('Experimental/XrEyeWidth')!='0':
+                raise ValueError(f'Unexpected profile change for {store} in {name}')
+            with zipfile.ZipFile(previous) as a, zipfile.ZipFile(archive) as b:
+                if set(a.namelist())!=set(b.namelist()) or b.read('runtime/xinput1_3.dll')!=dll:
+                    raise ValueError(f'Unexpected payload for {store} in {name}')
+                for path in a.namelist():
+                    if path!='runtime/xinput1_3.dll' and a.read(path)!=b.read(path):
+                        raise ValueError(f'Unexpected change to {path} in {name}')
         profile['modules']=[after]
         packed[key]=before,after
         print(archive.name,digest(archive.read_bytes()))

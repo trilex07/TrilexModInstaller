@@ -1129,6 +1129,68 @@ await Test("Darkness text choice selects matching native menu resources",()=>Syn
     Assert(pl.Modules.Any(m=>m.Id=="polish-text")&&!pl.Modules.Any(m=>m.Id=="darkness-menu"));
 }));
 await DarknessHandsTests.Run(Test,testRoot);
+await Test("Martha VR: channel 5, Steam identity, private loader, profile preservation and isolation",async()=>
+{
+    var f=Fixture();
+    var root=Path.Combine(f.Root,"steamapps","common","Martha Is Dead");
+    var exe=Paths.Safe(root,MarthaRuntime.Executable);
+    Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+    Directory.CreateDirectory(Path.Combine(root,"MID","Content"));
+    File.WriteAllText(exe,"test fixture");
+    File.WriteAllText(Path.Combine(f.Root,"steamapps","appmanifest_515960.acf"),
+        "\"AppState\" { \"appid\" \"515960\" \"installdir\" \"Martha Is Dead\" }");
+    var initial=Package(f);
+    var paths=new[]{MarthaRuntime.Proxy,MarthaRuntime.Loader,MarthaRuntime.Support+"README-MarthaVR.txt",
+        MarthaRuntime.Support+"LICENSE-MarthaVR.txt",MarthaRuntime.Support+"LICENSE-OpenXR.txt",MarthaRuntime.Support+"LICENSE-MinHook.txt"};
+    var files=paths.Select(path=>initial.Files[0] with {Path=path}).ToList();
+    files.Add(new(MarthaRuntime.Profile,"","","ini","mod-authored",
+        IniValues:new(){{"Simulator/Enabled","0"},{"VR/Enabled","1"},{"Graphics/DLAAAreaPercent","25"}}));
+    var module=initial with {Files=files};
+    var game=new GameManifest(MarthaRuntime.GameId,"Martha Is Dead VR","preview",nameof(MarthaGameAdapter),
+        MarthaRuntime.SteamAppId,MarthaRuntime.Executable,[Paths.Hash(exe)],[module]);
+    var adapter=new MarthaGameAdapter();
+    var location=adapter.Detect([f.Root],game).Single();
+    Assert(location.Compatible && Paths.Same(root,location.Root));
+    var otherLoader=Paths.Safe(root,MarthaRuntime.Bin+"openxr_loader.dll");
+    File.WriteAllText(otherLoader,"unmanaged");
+    Assert(adapter.Validate(root,game) is {Compatible:false,ExeHash:null} && File.ReadAllText(otherLoader)=="unmanaged");
+    File.Delete(otherLoader);
+    Assert(!ExecutableCompatibility.CanTry(game with{ExeSha256=[new string('F',64)]},location with{Compatible=false}));
+    Assert(ProcessGuardPolicy.Refusal(root,1,2,"MID",null)!=null);
+    Assert(ProcessGuardPolicy.Refusal(root,1,2,"MID-Win64-Shipping",null)!=null);
+    Assert(ProcessGuardPolicy.Refusal(root,1,2,"unknown",exe)!=null);
+    Assert(ProcessGuardPolicy.Refusal(root,1,2,"Steam",null)==null);
+    await Reject(()=>Sync(()=>Paths.AllowedTarget(MarthaRuntime.Bin+"openxr_loader.dll")));
+    foreach(var wrong in new[]{MarthaRuntime.Executable,MarthaRuntime.Bin+"openxr_loader.dll",Trepang2Runtime.Proxy})
+    {
+        var bad=module with{Files=[..files.Skip(1),files[0] with{Path=wrong}]};
+        await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{Modules=[bad]})));
+    }
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(f.Game(module))));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{SteamAppId="1164940"})));
+    using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    var old=Envelope(new(1,"1.1.152",DateTimeOffset.UtcNow.AddDays(1),[f.Game(initial)]),key);
+    var latest=Envelope(new(1,"1.1.153",DateTimeOffset.UtcNow.AddDays(1),[f.Game(initial),game]),key);
+    using var http=new HttpClient(new ReleaseCatalogHttp(old,old,old,latest));
+    var service=new CatalogService(http,key.ExportSubjectPublicKeyInfoPem());
+    var fetched=await service.FetchLatestAsync(default);
+    Assert(fetched.Version=="1.1.153"&&service.LastVerifiedEnvelope!.SequenceEqual(latest));
+    var plan=PlanBuilder.Build(fetched.Games.Single(g=>g.Id==game.Id),location,new("en","en","pl",[]));
+    var archives=Archives(f,module);
+    var profile=Paths.Safe(root,MarthaRuntime.Profile);
+    var receipt=await f.Installer.InstallAsync(plan,archives,null,default);
+    var start=GameLauncher.CreateStartInfo(game,location,receipt);
+    Assert(start.UseShellExecute&&Uri.UnescapeDataString(start.FileName)=="steam://run/515960//"+MarthaRuntime.LaunchOptions+"/");
+    Assert(File.Exists(Paths.Safe(root,MarthaRuntime.Loader))&&!File.Exists(Paths.Safe(root,MarthaRuntime.Bin+"openxr_loader.dll")));
+    File.WriteAllText(profile,"[Graphics]\nDLAAAreaPercent=40\n[Player]\nKeep=1\n");
+    for(int pass=0;pass<2;pass++)await f.Installer.RepairAsync(plan,archives,null,default);
+    var ini=new IniDocument(File.ReadAllText(profile));
+    Assert(ini.Get("Graphics/DLAAAreaPercent")=="40" && ini.Get("VR/Enabled")=="1" && ini.Get("Player/Keep")=="1");
+    Assert(f.Installer.Verify(root).Count==0);
+    f.Installer.Uninstall(root,default);
+    Assert(paths.All(p=>!File.Exists(Paths.Safe(root,p)))&&File.Exists(exe));
+    Assert(File.ReadAllText(profile).Contains("Keep=1"));
+});
 await Test("Trepang2 x64 adapter, catalog channel 3, DX12/DX11 launch, export and uninstall",async()=>
 {
     var f=Fixture();var bin=Paths.Safe(f.Root,Trepang2Runtime.Proxy);Directory.CreateDirectory(Path.GetDirectoryName(bin)!);Directory.CreateDirectory(Paths.Safe(f.Root,"CPPFPS/Content"));
@@ -1235,7 +1297,7 @@ sealed class FakeHttp(byte[] bytes) : HttpMessageHandler
         LastRange=request.Headers.Range?.Ranges.Single().From;var offset=(int)(LastRange??0);var response=new HttpResponseMessage(offset>0?HttpStatusCode.PartialContent:HttpStatusCode.OK){Content=new ByteArrayContent(bytes[offset..])};if(offset>0)response.Content.Headers.ContentRange=new(offset,bytes.Length-1,bytes.Length);return Task.FromResult(response);
     }
 }
-sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3) : HttpMessageHandler
+sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3, byte[]? c5=null) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -1252,11 +1314,14 @@ sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3) : HttpMessageHa
                     new { name = "catalog.signed.json", browser_download_url = repo + "catalog.signed.json" },
                     new { name = "catalog-c2.signed.json", browser_download_url = repo + "catalog-c2.signed.json" },
                     new { name = "catalog-c3.signed.json", browser_download_url = repo + "catalog-c3.signed.json" },
+                    new { name = "catalog-c4.signed.json", browser_download_url = repo + "catalog-c4.signed.json" },
+                    new { name = c5 is null ? "other.json" : "catalog-c5.signed.json", browser_download_url = repo + "catalog-c5.signed.json" },
                 }
             });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(meta, Encoding.UTF8, "application/json") });
         }
-        var payload = url.EndsWith("/catalog-c3.signed.json", StringComparison.Ordinal) || url.EndsWith("/catalog-c4.signed.json", StringComparison.Ordinal) ? c3
+        var payload = url.EndsWith("/catalog-c5.signed.json", StringComparison.Ordinal) ? c5!
+            : url.EndsWith("/catalog-c3.signed.json", StringComparison.Ordinal) || url.EndsWith("/catalog-c4.signed.json", StringComparison.Ordinal) ? c3
             : url.EndsWith("/catalog-c2.signed.json", StringComparison.Ordinal) ? c2 : c1;
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(payload) });
     }

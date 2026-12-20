@@ -8,7 +8,7 @@ namespace Trilex.Installer.Desktop;
 
 internal static class GuidedSmoke
 {
-    internal static async Task Run(string directory)
+    internal static async Task Run(string directory,bool marthaOnly=false)
     {
         if (Directory.Exists(directory)) throw new IOException("Choose a new smoke output folder.");
         Directory.CreateDirectory(directory);
@@ -32,6 +32,25 @@ internal static class GuidedSmoke
             }
             Render("01-games");
             var games=window.Library.Children.OfType<Button>();
+            if(marthaOnly)
+            {
+                var tile=games.Single(b=>((StackPanel)b.Content).Children.OfType<TextBlock>().Single().Text=="Martha Is Dead VR");
+                window.PageScroll.ScrollToEnd();
+                Render("02-martha-tile");
+                Click(tile);
+                if(model.GameId!=Core.MarthaRuntime.GameId || model.HasFullPackage)
+                    throw new InvalidDataException("Martha tile or package mismatch");
+                Render("03-martha-method");
+                window.ShowInstallOptions();
+                if(window.MarthaLaunch.Visibility!=Visibility.Visible || window.CustomCard.Visibility!=Visibility.Collapsed ||
+                    window.MarthaArguments.Text!=Core.MarthaRuntime.LaunchOptions)
+                    throw new InvalidDataException("Incorrect Martha launch instructions");
+                Render("04-martha-install");
+                if(window.PageScroll.VerticalOffset!=0)throw new InvalidDataException("Martha heading is offscreen");
+                model.Offline=true;
+                await model.SaveManualZip(Path.Combine(directory,"MarthaVR-Basic.zip"),false,default);
+                return;
+            }
             var bl3=games.Single(b=>((StackPanel)b.Content).Children.OfType<TextBlock>().Single().Text.Contains("Borderlands 3"));
             Click(bl3);
             if(model.GameId!="borderlands3")throw new InvalidDataException("Borderlands 3 tile routes to the wrong game.");

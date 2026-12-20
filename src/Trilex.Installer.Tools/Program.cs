@@ -80,6 +80,8 @@ try
         Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,runtimeManifest=manifest,engineLines=applied.Split('\n').Length,engineRestore="byte-exact",gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
         Console.WriteLine("PASS signed Pre-Sequel package: install, mod-side profile checks, manual export, settings apply/restore and uninstall");
     }
+    else if(args is ["exercise-martha",var marthaCatalog,var marthaKey,var marthaBundle,var marthaDirectory])
+        await MarthaExercise.Run(marthaCatalog,marthaKey,marthaBundle,marthaDirectory);
     else if(args is ["exercise-trepang2",var t2Catalog,var t2Key,var t2Bundle,var t2Directory])
     {
         var exercise=Path.GetFullPath(t2Directory);if(Directory.Exists(exercise))throw new IOException("Use a fresh fixture directory");

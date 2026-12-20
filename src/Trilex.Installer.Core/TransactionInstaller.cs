@@ -91,18 +91,20 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
             if(file.Kind=="ini")
             {
                 var bl3=plan.GameId==Borderlands3Runtime.GameId && Paths.Same(path,Borderlands3Runtime.Profile);
+                var martha=plan.GameId==MarthaRuntime.GameId && Paths.Same(path,MarthaRuntime.Profile);
                 var text=File.Exists(target)?File.ReadAllText(target):"";
                 // Win32 stops reading at the first NUL. Rebuild blank profiles, but do
                 // not discard a partially readable profile containing player data.
-                if(bl3&&string.IsNullOrWhiteSpace(text.Replace("\0",""))){text="";rebuiltProfile=true;}
+                if((bl3||martha)&&string.IsNullOrWhiteSpace(text.Replace("\0",""))){text="";rebuiltProfile=true;}
+                if(martha&&text.Contains('\0'))throw new InvalidDataException("MarthaVR.ini contains embedded NULs. Back up the file and repair the text first.");
                 if(bl3&&text.Contains('\0'))throw new InvalidDataException("Corrupt Borderlands3VR.ini contains embedded NULs. Back up the file and repair the text first.");
                 var ini=new IniDocument(text);installedIni=[];originalIni=old?.OriginalIniValues is null?[]:new(old.OriginalIniValues);
                 foreach(var (key,value) in file.IniValues??throw new InvalidDataException("INI values missing"))
                 {
                     var current=ini.Get(key);
-                    // An absent BL3 key needs the signed default. Existing overrides
+                    // Restore missing defaults, including those from an interrupted install. Existing overrides
                     // remain user-owned even after a previous repair dropped ownership.
-                    if(bl3 && old is not null)
+                    if((bl3 || martha) && old is not null)
                     {
                         if(current is not null && (old.IniValues?.TryGetValue(key,out var managed)!=true || current!=managed))
                             continue;
@@ -218,6 +220,8 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
                 if(!File.Exists(target)){failures.Add(file.Path);continue;}
                 var text=File.ReadAllText(target);
                 var ini=new IniDocument(text);
+                if(receipt.GameId==MarthaRuntime.GameId && Paths.Same(file.Path,MarthaRuntime.Profile)
+                    && (text.Contains('\0') || string.IsNullOrWhiteSpace(text))){failures.Add(file.Path);continue;}
                 // Receipts produced by a failed legacy repair may have *zero* keys.
                 if(receipt.GameId==Borderlands3Runtime.GameId && Paths.Same(file.Path,Borderlands3Runtime.Profile)
                     && (text.Contains('\0') || ini.Get("Experimental/ObservePresent") is null))

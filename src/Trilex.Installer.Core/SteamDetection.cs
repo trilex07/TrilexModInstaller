@@ -105,6 +105,20 @@ public sealed class RaptureGameAdapter : SteamGameAdapter
     protected override string DataDirectory=>"rapture";
 }
 
+public sealed class MarthaGameAdapter : SteamGameAdapter
+{
+    public override string Id => MarthaRuntime.GameId;
+    protected override string DataDirectory => "MID/Content";
+
+    public override GameLocation Validate(string root,GameManifest manifest)
+    {
+        var result=base.Validate(root,manifest);
+        if(result.ExeHash!=null && File.Exists(Path.Combine(result.Root,MarthaRuntime.Bin,"openxr_loader.dll")))
+            return result with{Compatible=false,ExeHash=null,Detail="Another openxr_loader.dll is present beside MID-Win64-Shipping.exe. Restore the original Steam files before installing Martha VR."};
+        return result;
+    }
+}
+
 // Trepang2 (Steam 1164940, UE4.27 x64). Trepang2VR is an xinput1_3 proxy in CPPFPS/Binaries/Win64.
 public sealed class Trepang2GameAdapter : SteamGameAdapter
 {

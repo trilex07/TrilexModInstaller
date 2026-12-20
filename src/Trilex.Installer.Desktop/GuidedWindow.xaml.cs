@@ -66,7 +66,7 @@ public partial class GuidedWindow : Window
                 try { card.Children.Add(new Image { Source=new BitmapImage(new Uri(Path.GetFullPath(cover))), Height=94, Stretch=Stretch.UniformToFill }); }
                 catch(Exception ex) when(ex is IOException or NotSupportedException or System.FormatException) { }
             }
-            card.Children.Add(new TextBlock{Text=game.Name,FontSize=21,FontWeight=FontWeights.SemiBold,Margin=new Thickness(12)});
+            card.Children.Add(new TextBlock{Text=game.Name,FontSize=21,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(12)});
             var button=new Button{Content=card,Margin=new Thickness(0,0,12,12),Padding=new Thickness(5),HorizontalContentAlignment=HorizontalAlignment.Stretch};
             button.Click += (_,_) => {vm.SelectGame(game.Id);Navigate(Page.Method);};
             Library.Children.Add(button);
@@ -76,6 +76,7 @@ public partial class GuidedWindow : Window
     private void Navigate(Page target)
     {
         page=target;
+        if(page!=Page.Games)PageScroll.ScrollToTop();
         static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
         Library.Visibility=Show(page==Page.Games); Methods.Visibility=Show(page==Page.Method);
         Folder.Visibility=Show(page is Page.Install or Page.Portable); Modes.Visibility=Show(page==Page.Install);
@@ -93,6 +94,16 @@ public partial class GuidedWindow : Window
             Page.Custom=>"Choose add-ons. Basic VR is included.",
             Page.Zip=>"Choose a package to download.",
             _=>kit?.Full==true?"Prepare Full Offline files":"Prepare Basic VR files"};
+        if(page==Page.Install)
+        {
+            var martha=vm.GameId==MarthaRuntime.GameId;
+            CustomCard.Visibility=Show(!martha);
+            MarthaLaunch.Visibility=Show(martha);
+            MarthaArguments.Text=MarthaRuntime.LaunchOptions;
+            QuickDescription.Text=martha
+                ? "Install Martha Is Dead VR for Steam with OpenXR stereo, motion controls and a 25% central DLAA region. Hold both sticks to recenter."
+                : "Install Basic VR with the original textures and audio.";
+        }
         if(page==Page.Custom)
         {
             var extras=vm.Modules.Where(m=>!m.Manifest.Required && !(vm.GameId=="darkness2" && m.Manifest.Id=="darkness-menu")).ToList();
@@ -108,9 +119,10 @@ public partial class GuidedWindow : Window
         }
     }
     private void Back_Click(object sender,RoutedEventArgs e) => Navigate(page switch {Page.Method=>Page.Games,Page.Custom=>Page.Install,_=>Page.Method});
+    internal void ShowInstallOptions() => Navigate(Page.Install);
     private async void InstallMethod_Click(object sender,RoutedEventArgs e)
     {
-        Navigate(Page.Install);
+        ShowInstallOptions();
         await vm.Run(vm.Detect);
         vm.SelectPackage(false);
     }
@@ -128,6 +140,11 @@ public partial class GuidedWindow : Window
         if(basic)vm.SelectPackage(false);
         Feedback.Visibility=Visibility.Visible;
         await vm.Run(async ct=>{await vm.Review(ct);await vm.Execute(ct,vm.NeedsRepair);await vm.AfterInstall(ct);});
+    }
+    private async void MarthaLaunch_Click(object sender,RoutedEventArgs e)
+    {
+        Feedback.Visibility=Visibility.Visible;
+        await vm.Run(_=>{vm.Launch();return Task.CompletedTask;});
     }
     private async void Quick_Click(object sender,RoutedEventArgs e)=>await Install(true);
     private async void InstallCustom_Click(object sender,RoutedEventArgs e)=>await Install(false);

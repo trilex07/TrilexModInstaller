@@ -63,3 +63,7 @@ Original Trilex native proxy (MIT), MinHook (BSD-2-Clause), OpenXR loader (Apach
 ## Borderlands 3 VR: NVIDIA DLSS runtime
 
 Installer 1.1.6 lets the Borderlands 3 VR module place NVIDIA DLSS (`nvngx_dlss.dll`, from the NVIDIA DLSS SDK) in `OakGame/Binaries/Win64/BL3VR/`, beside the mod proxy, with the NVIDIA RTX SDKs license as `LICENSE-NVIDIA-RTX-SDK.txt`. It is redistributed as part of the mod under section 1(c) of that license and is not covered by this project's MIT license. NVIDIA, GeForce RTX and DLSS are trademarks of NVIDIA Corporation.
+
+## Martha Is Dead VR
+
+The Steam preview includes the MarthaVR x64 proxy (MIT), MinHook and the Khronos OpenXR loader (Apache 2.0) under the private filename mvr_openxr_loader.dll. The module installs their notices in MID/Binaries/Win64/MarthaVR. DLAA uses the NVIDIA plugin already supplied with the game. The module contains no game files or NVIDIA runtime binaries.

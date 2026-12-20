@@ -16,7 +16,7 @@
  <DockPanel Background="#F5F5F1">
   <Border DockPanel.Dock="Top" Background="#19261F" Padding="28,12"><DockPanel><StackPanel x:Name="UpdateArea" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding InstallerVersionLabel}" Foreground="White" FontSize="14" HorizontalAlignment="Right"/><TextBlock Text="{Binding UpdateStatus}" Foreground="#9FD8B8" FontSize="12" HorizontalAlignment="Right"/></StackPanel><Button x:Name="UpdateNow" Content="Update now" Click="Update_Click" Margin="14,0,0,0" Padding="14,6" FontSize="14" Visibility="{Binding UpdateButtonVisibility}" IsEnabled="{Binding NotBusy}"/></StackPanel><StackPanel Orientation="Horizontal"><Image Source="Assets/Trilex_logo_128.png" Width="42" Height="42"/><TextBlock Foreground="White" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0" Text="Trilex Mod Installer"/></StackPanel></DockPanel></Border>
   <Border DockPanel.Dock="Bottom" x:Name="Feedback" Background="#E7EEE7" Padding="28,10" Visibility="Collapsed"><DockPanel><Button DockPanel.Dock="Right" Click="Cancel_Click" Content="Cancel" IsEnabled="{Binding Busy}"/><StackPanel><TextBlock Text="{Binding Activity}"/><TextBlock Text="{Binding WorkDetail}"/><ProgressBar IsIndeterminate="{Binding Busy}" Value="{Binding Percent,Mode=OneWay}" Height="4"/></StackPanel></DockPanel></Border>
-  <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="44,28" IsEnabled="{Binding NotBusy}">
+  <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto"><StackPanel Margin="44,28" IsEnabled="{Binding NotBusy}">
    <Button x:Name="Back" Click="Back_Click" HorizontalAlignment="Left" Margin="0,0,0,22"/>
    <TextBlock x:Name="Heading" Style="{StaticResource Title}"/><TextBlock x:Name="Hint" FontSize="18" Foreground="#526157" Margin="0,8,0,25"/>
    <UniformGrid x:Name="Library" Columns="2"/>
@@ -26,8 +26,17 @@
    </UniformGrid>
    <StackPanel x:Name="Folder" Margin="0,0,0,22"><TextBlock Text="Game folder" FontWeight="SemiBold" Margin="0,0,0,8"/><DockPanel><Button DockPanel.Dock="Right" Click="Browse_Click" Content="Browse…"/><TextBox Text="{Binding GameRoot,UpdateSourceTrigger=PropertyChanged}" Background="White" Foreground="#202822" CaretBrush="#202822" VerticalContentAlignment="Center" AutomationProperties.Name="Game folder"/></DockPanel><TextBlock Text="{Binding DetectionStatus}" Foreground="#526157"/></StackPanel>
    <UniformGrid x:Name="Modes" Columns="2">
-    <Border Style="{StaticResource Card}" Background="#E7EEE7"><StackPanel><TextBlock Text="Quick Install" Style="{StaticResource Subtitle}"/><TextBlock Text="Install Basic VR with the original textures and audio." Margin="0,0,0,20"/><Button Style="{StaticResource Action}" Content="Install Basic VR" Click="Quick_Click"/></StackPanel></Border>
-    <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Custom Install" Style="{StaticResource Subtitle}"/><TextBlock Text="Choose which add-ons to install with Basic VR." Margin="0,0,0,20"/><Button Content="Choose add-ons  ›" Click="Custom_Click"/></StackPanel></Border>
+    <Border Style="{StaticResource Card}" Background="#E7EEE7"><StackPanel><TextBlock Text="Quick Install" Style="{StaticResource Subtitle}"/><TextBlock x:Name="QuickDescription" TextWrapping="Wrap" Text="Install Basic VR with the original textures and audio." Margin="0,0,0,20"/><Button Style="{StaticResource Action}" Content="Install Basic VR" Click="Quick_Click"/></StackPanel></Border>
+    <Border x:Name="CustomCard" Style="{StaticResource Card}"><StackPanel><TextBlock Text="Custom Install" Style="{StaticResource Subtitle}"/><TextBlock Text="Choose which add-ons to install with Basic VR." Margin="0,0,0,20"/><Button Content="Choose add-ons  ›" Click="Custom_Click"/></StackPanel></Border>
+    <Border x:Name="MarthaLaunch" Style="{StaticResource Card}" Visibility="Collapsed">
+     <StackPanel>
+      <TextBlock Text="Play in VR" Style="{StaticResource Subtitle}"/>
+      <TextBlock Text="Connect your headset. For Quest 3 at 72 Hz, disable Synchronous Spacewarp in Virtual Desktop." TextWrapping="Wrap" Margin="0,0,0,12"/>
+      <TextBlock Text="Steam launch options" FontWeight="SemiBold"/>
+      <TextBox x:Name="MarthaArguments" IsReadOnly="True" TextWrapping="Wrap" Background="#F0F5F1" Foreground="#19261F" FontFamily="Consolas" FontSize="15" Padding="8,6" BorderThickness="0" Margin="0,6,0,16"/>
+      <Button Content="Run the game" IsEnabled="{Binding CanLaunch}" Click="MarthaLaunch_Click"/>
+     </StackPanel>
+    </Border>
    </UniformGrid>
    <Grid x:Name="Options"><Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
     <Border Style="{StaticResource Card}"><StackPanel><ItemsControl x:Name="Extras"><ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Name}" IsChecked="{Binding Selected}" IsEnabled="{Binding Selectable}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl><CheckBox Content="HD textures" Visibility="{Binding DarknessOptions}" IsChecked="{Binding HdTextures}"/><CheckBox Content="Epic Games version" Visibility="{Binding WonderlandsOptions}" IsChecked="{Binding EpicVersion}"/><TextBlock x:Name="NoExtras" Text="Basic VR includes all components for this game."/></StackPanel></Border>

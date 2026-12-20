@@ -22,11 +22,12 @@ public static class GameLauncher
         // is initialized. Never infer ownership from an EXE hash or Source label.
         var arguments=GraphicsArguments(game,exe);
         if(IsSteamInstallation(game,location.Root))
-            return new(game.Id is ("wonderlands" or Trepang2Runtime.GameId)?"steam://run/"+game.SteamAppId+"//"+arguments+"/":"steam://rungameid/"+game.SteamAppId){UseShellExecute=true};
+            return new(game.Id is ("wonderlands" or Trepang2Runtime.GameId or MarthaRuntime.GameId)?"steam://run/"+game.SteamAppId+"//"+Uri.EscapeDataString(arguments)+"/":"steam://rungameid/"+game.SteamAppId){UseShellExecute=true};
         return new(exe){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(exe)!,Arguments=arguments};
     }
     private static string GraphicsArguments(GameManifest game,string exe)
     {
+        if(game.Id==MarthaRuntime.GameId)return MarthaRuntime.LaunchOptions;
         if(game.Id is not ("wonderlands" or Trepang2Runtime.GameId))return "";
         var ini=Path.Combine(Path.GetDirectoryName(exe)!,game.Id==Trepang2Runtime.GameId?"Trepang2VR.ini":"WonderlandsVR.ini");
         return File.Exists(ini)&&new IniDocument(File.ReadAllText(ini)).Get("VR/D3D12")=="1"?"-dx12":"-dx11";

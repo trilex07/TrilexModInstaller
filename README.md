@@ -1,12 +1,34 @@
 # Trilex Mod Installer
 
-Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**, **The Darkness II VR**, **Tiny Tina’s Wonderlands VR**, **Everybody’s Gone to the Rapture VR**, **Borderlands 3 VR** and **Borderlands: The Pre-Sequel VR** (preview).
+Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**, **The Darkness II VR**, **Tiny Tina’s Wonderlands VR**, **Everybody’s Gone to the Rapture VR**, **Borderlands 3 VR**, **Borderlands: The Pre-Sequel VR**, **Trepang2 VR** and **Martha Is Dead VR**.
 
 **[Download the latest installer for Windows](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip)** · **[VR controls](docs/VR-CONTROLS.md)**
 
+## Tiny Tina’s Wonderlands VR · Steam and Epic · December 21, 2026
+
+**Turn in your room and sprint where you’re facing.** In **VR Settings → Controls → Move direction**, choose **Head + body**. Push the left stick forward and click it to sprint. The in-game audio listener turns with your headset. Your controller still aims the weapon. **Head** keeps the previous movement-only behavior.
+
+Choose **VR Settings → HUD / screens → Follow head** independently of movement.
+
+| Mode | What you see |
+| --- | --- |
+| **Off** | Your existing HUD layout. |
+| **Panel** | The main panel follows your head. Wrist displays stay on your hands. |
+| **Full HUD** | The minimap, objectives, ammo and stats move onto the panel in front of you. |
+
+Both features are off by default. Menus stay anchored for laser pointing. No eye tracking is required. If you manually disabled `WristHud`, restart the game once after first enabling either feature.
+
+### How to update Wonderlands
+
+1. Close the game and open **Trilex Mod Installer 1.1.15** online. If you already have 1.1.15, keep it. The installer refreshes the signed catalog when it starts.
+2. Select **Tiny Tina’s Wonderlands VR → Install mod** and check the game folder. The installer detects your store. Choose **Install Basic VR** to install the update.
+3. If detection misses Epic, use **Choose add-ons → Epic Games version → Install selected components**. The older note about Steam scopes in 1.1.15 does not apply to these two settings.
+
+Both stores use mod version **1.1.8-20261221** with separate runtime files. [Read the release notes](https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.15-wonderlands-epic-20261221).
+
 ## Guided installation
 
-Extract the whole ZIP and run `TrilexModInstaller.exe`. Choose a game, then select **Install mod** or **Download ZIP**. Use **Quick Install** for a fresh Basic VR setup, **Custom Install** to choose add-ons, or **Update mod** to keep the language and add-ons from an existing managed install. Some optional add-ons are downloaded when selected.
+Extract the whole ZIP and run `TrilexModInstaller.exe`. Choose a game and select **Install mod → Install Basic VR** for a standard setup or **Choose add-ons** to customize it. To refresh the catalog manually, open **Maintenance and advanced options → More options → Check updates**. Select **Download ZIP** to prepare an offline kit.
 
 ## Everybody's Gone to the Rapture VR update · December 8, 2026
 
@@ -16,7 +38,7 @@ Installer **1.1.12**, signed catalogs **1.1.93–1.1.96**. Select **Everybody's 
 - **DLAA (NVIDIA DLSS) is now included on every catalog channel**, no need to copy `nvngx_dlss.dll` yourself. Choose it in the VR panel under Anti-aliasing.
 - Known: in that snow area the chapter title may show in the right eye only.
 
-Confirmed in a headset at the reported spot. [Release notes](https://github.com/trilex07/TrilexModInstaller/releases/latest).
+Confirmed in a headset at the reported spot. [Release notes](https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.12).
 
 ## Borderlands 3 VR update · December 9, 2026 (b)
 
@@ -71,7 +93,9 @@ Controller guides: [Singularity VR](docs/VR-CONTROLS.md#singularity-vr) · [The 
 
 - **Singularity VR:** accepted V7 runtime (`7AD356F8`), motion-controlled hands and TMD, physical reload resources, inner-wrist health/E99/item HUD, weapon-mounted ammo HUD, corrected muzzle VFX, HD weapon resources, native menus, Polish text/dubbing, local audio remaster, stereo engine-cutscene cinema, gaze weapon selection/NIS and damage haptics. Gaze requires a compatible headset/backend; Bink video remains mono.
 - **The Darkness II VR:** VR runtime, native hand resources, menu changes, Polish text and optional HD textures. Existing voice modifications are preserved; this release does not supply a Darkness II dubbing pack.
-- **Tiny Tina’s Wonderlands VR:** native x64 OpenXR runtime, stereo, tracked hands, controller aiming, support grip, wrist HUD, menu laser, rumble and optional PSVR2 Toolkit triggers/gaze. The graphics backend follows the selected runtime profile. Packages the current installed runtime/profile; this installer release has offline lifecycle checks, not new headset acceptance.
+- **Tiny Tina’s Wonderlands VR (Steam and Epic).** Native OpenXR stereo, tracked hands, controller aiming, support grip, wrist displays, optional head-following HUD, head-directed movement and audio, menu laser, rumble and optional PSVR2 Toolkit triggers and gaze.
+- **[Trepang2 VR](https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.14-trepang2-20261220) (Steam).** Launch through the installer or use `-dx12` in Steam. The December 20 update includes Prologue and stereo frame fixes.
+- **[Martha Is Dead VR](https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.15) (Steam preview).** OpenXR stereo, tracked hands, motion controls, haptics and comfort settings. Use installer 1.1.15 or later and choose **Run the game** for the required launch options.
 - **Everybody’s Gone to the Rapture VR (preview).** Includes the E090 runtime with adaptive, refresh-rate-aware HSFG/TXFG frame-generation fixes. The stereo flat-screen menu, 16:9 videos and wider subtitles were checked in the OpenXR simulator. Physical headset verification is pending.
 - **Borderlands 3 VR:** native OpenXR stereo, tracked hands and aiming, physical (manual) reloading per manufacturer, shoulder weapon switch, belt grenades, R3 wheels, wrist HUD, Hybrid Stereo Frame Generation (HSFG), foveated rendering on NVIDIA and DLSS/DLAA on RTX cards (installer 1.1.6+). Steam is simulator-checked; the Epic Games Store build is a preview with installer checks completed and gameplay testing pending.
 - **Borderlands: The Pre-Sequel VR (preview, installer 1.1.7):** standalone D3D9 + OpenXR mod with stereo, 6DoF, motion-controller aiming, HUD panels, cinema cutscenes, vehicles, NIS sharpening and optional PS VR2 adaptive triggers. Steam version only.
@@ -81,7 +105,7 @@ Controller guides: [Singularity VR](docs/VR-CONTROLS.md#singularity-vr) · [The 
 
 Singularity Polish dubbing and HD textures download from the configured Google Drive links only when selected. Both archives have signed size and SHA-256 pins. Darkness II HD textures download on selection and are converted locally against owned game caches; the bounded image-only source is mutable and the generated file hashes are recorded. No downloaded scripts are executed.
 
-The complete installer bundle includes the other module archives and pinned UE Viewer, avoiding the earlier gildor.org download failure. The optional local audio codec may still need an internet download. Evidence JSON files are maintainer test records and are **not required** for installation. Separate release packages are for recovery/manual offline caching, not additional mandatory installs.
+The installer includes a local catalog and a pinned copy of UE Viewer. Connect to the internet to get newer mod packages, including the December 21 Wonderlands update. Some add-ons and the optional local audio codec may need separate downloads. The installer handles package downloads automatically. Evidence JSON files are maintainer test records.
 
 ## Requirements and recovery
 
@@ -95,7 +119,9 @@ Keep `%LOCALAPPDATA%/Trilex/ModInstaller/installations`: it contains original ba
 
 ## Verification
 
-See [the November 16 Wonderlands patch](docs/releases/wonderlands-patch-20261116.md) for Steam changes, Epic selection and verification limits.
+The December 21 Wonderlands update passed automated build and installation checks for both stores. In the Steam OpenXR simulator, sprint reached 720 cm/s after 90° turns in either direction and the audio listener rotated with the player. Epic gameplay, physical headset comfort and listening tests are still pending. If the pause menu reopens after leaving VR Settings, press **Back** again.
+
+See [the November 16 Wonderlands patch](docs/releases/wonderlands-patch-20261116.md) for the earlier optics changes and Epic selection details.
 
 See [1.0.9 evidence and limits](docs/releases/installer-1.0.9.md). Offline, actual installation, gameplay and physical headset acceptance are separate evidence levels. No new FPS or exhaustive HMD compatibility claim is made.
 

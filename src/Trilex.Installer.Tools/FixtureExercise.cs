@@ -172,6 +172,42 @@ internal static class FixtureExercise
             foreach(var file in old.Files.Where(x=>x.Kind=="copy"))
                 if(!Paths.Same(Paths.Hash(Paths.Safe(root,file.Path)),file.Sha256))throw new IOException("Old bytes lost during rollback");
             Console.WriteLine($"PASS {old.Version} install and interrupted update rollback");
+            if (bl3?.IniValues?.ContainsKey("Experimental/XrHsfgPositionalReprojection") == true)
+            {
+                // A player-edited profile must survive uninstall. Keep it separate from
+                // the pristine, blank-profile recovery exercise below.
+                var editedRoot = Path.Combine(root, "edited");
+                var marker = Paths.Safe(editedRoot, plan.Executable);
+                Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+                File.WriteAllText(marker, Marker);
+                var before = first with { Root = editedRoot };
+                var after = plan with { Root = editedRoot };
+                await installer.InstallAsync(before, new() { [old.Id] = Path.GetFullPath(previousArchive) }, null, default);
+                var profile = Paths.Safe(editedRoot, bl3.Path);
+                var personal = new IniDocument(File.ReadAllText(profile));
+                var overrides = new Dictionary<string, string>
+                {
+                    ["Experimental/XrHsfgPositionalReprojection"] = "1",
+                    ["Experimental/XrHsfgPositionalRefresh"] = "0",
+                    ["Experimental/XrEyeWidth"] = "2450",
+                    ["Experimental/XrFrameGen"] = "0",
+                    ["Experimental/XrHalfRate"] = "0"
+                };
+                foreach (var (key, value) in overrides) personal.Set(key, value);
+                File.WriteAllText(profile, personal.ToString());
+                await installer.InstallAsync(after, archives, null, default);
+                var upgraded = new IniDocument(File.ReadAllText(profile));
+                if (overrides.Any(p => upgraded.Get(p.Key) != p.Value) || installer.Verify(editedRoot).Count != 0)
+                    throw new IOException("BL3 upgrade changed player overrides or left an invalid installation");
+                installer.Uninstall(editedRoot, default);
+                var retained = new IniDocument(File.ReadAllText(profile));
+                if (overrides.Any(p => retained.Get(p.Key) != p.Value) ||
+                    bl3.IniValues.Keys.Except(overrides.Keys).Any(key => retained.Get(key) != null) ||
+                    module.Files.Any(f => f.Kind == "copy" && File.Exists(Paths.Safe(editedRoot, f.Path))) ||
+                    File.ReadAllText(marker) != Marker)
+                    throw new IOException("BL3 uninstall did not preserve exactly the player settings");
+                Console.WriteLine("PASS BL3 upgrade preserved positional, eye width and frame generation overrides through uninstall");
+            }
             if(bl3 is not null)File.WriteAllText(Paths.Safe(root,bl3.Path),"");
         }
         await installer.InstallAsync(plan,archives,null,default);

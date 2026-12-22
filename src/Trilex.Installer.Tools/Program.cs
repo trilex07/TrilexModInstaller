@@ -43,21 +43,66 @@ try
         Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",profile,archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,manualFiles=manual.Files.Count,restore="byte-exact",gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
         Console.WriteLine("PASS actual signed Wonderlands package: managed install, manual export equality, verify and exact restore");
     }
-    else if(args is ["exercise-presequel",var tpsCatalog,var tpsKey,var tpsBundle,var tpsEngine,var tpsDirectory])
+    else if(args is ["exercise-presequel",var tpsCatalog,var tpsKey,var tpsBundle,var tpsEngine,var tpsDirectory,..] && args.Length is 6 or 8)
     {
-        // Actual signed package into a synthetic x86 game folder, plus the settings step on a copy of an engine config.
-        var exercise=Path.GetFullPath(tpsDirectory);if(Directory.Exists(exercise))throw new IOException("Use a fresh fixture directory");
+        // exercise-presequel SIGNED PUBLIC BUNDLE ENGINE FRESH_DIRECTORY [PREVIOUS_SIGNED PREVIOUS_BUNDLE]
+        // An optional prior release also exercises rollback, settings preservation and repair.
+        var exercise=Path.GetFullPath(tpsDirectory);
+        if(Directory.Exists(exercise))throw new IOException("Use a fresh fixture directory");
+        if(args.Length==8)
+        {
+            if(!exercise.StartsWith(Path.GetFullPath("artifacts")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Use a fresh upgrade fixture directory under artifacts");
+            Paths.AssertNoLinks(exercise);
+        }
         var gameRoot=Path.Combine(exercise,"game");Directory.CreateDirectory(Paths.Safe(gameRoot,"WillowGame"));
         var exe=Paths.Safe(gameRoot,PreSequelRuntime.Executable);Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
         var bytes=new byte[256];
         using(var memory=new MemoryStream(bytes))using(var writer=new BinaryWriter(memory)){writer.Write((ushort)0x5a4d);memory.Position=60;writer.Write(128);memory.Position=128;writer.Write(0x4550);writer.Write((ushort)0x14c);memory.Position=152;writer.Write((ushort)0x10b);}
         File.WriteAllBytes(exe,bytes);
-        using var http=new HttpClient();var game=new CatalogService(http,File.ReadAllText(tpsKey)).Verify(File.ReadAllBytes(tpsCatalog)).Games.Single(g=>g.Id==PreSequelRuntime.GameId);
+        using var http=new HttpClient();var catalogs=new CatalogService(http,File.ReadAllText(tpsKey));
+        var game=catalogs.Verify(File.ReadAllBytes(tpsCatalog)).Games.Single(g=>g.Id==PreSequelRuntime.GameId);
         var location=new PreSequelGameAdapter().Validate(gameRoot,game);
         var plan=PlanBuilder.Build(game,location,new("en","en","en",[]),new(gameRoot,location.ExeHash!));
         var archives=plan.Modules.ToDictionary(m=>m.Id,m=>BundleSource.ArchiveAt(tpsBundle,m,game.Id)??throw new IOException("Missing bundled package"));
         var installer=new TransactionInstaller(Path.Combine(exercise,"state"),new FixtureGuard(gameRoot));
+        var documents=Path.Combine(exercise,"documents");var local=Path.Combine(exercise,"local");
+        var config=PreSequelUserSettings.EngineConfig(documents);Directory.CreateDirectory(Path.GetDirectoryName(config)!);File.Copy(tpsEngine,config);
+        var original=File.ReadAllBytes(config);
+        var settings=Paths.Safe(local,"PreSequelVR/vr-settings.ini");
+        string? playerHash=null,previousVersion=null;
+        if(args.Length==8)
+        {
+            var oldGame=catalogs.Verify(File.ReadAllBytes(args[6])).Games.Single(g=>g.Id==PreSequelRuntime.GameId);
+            var oldPlan=PlanBuilder.Build(oldGame,location,new("en","en","en",[]),new(gameRoot,location.ExeHash!));
+            previousVersion=oldPlan.Version;
+            if(previousVersion==plan.Version)throw new IOException("Use two different TPS versions");
+            var oldArchives=oldPlan.Modules.ToDictionary(m=>m.Id,m=>BundleSource.ArchiveAt(args[7],m,oldGame.Id)??throw new IOException("Missing previous package"));
+            var oldReceipt=await installer.InstallAsync(oldPlan,oldArchives,null,default);
+            PreSequelUserSettings.Apply(documents,local);
+            if(!PreSequelUserSettings.SeedVrSettings(local))throw new IOException("Missing original defaults");
+            File.AppendAllText(settings,"[Comfort]\r\nMoveDirection=1\r\nTurnMode=1\r\nSmoothTurnDegPerSec=135\r\n");
+            playerHash=Paths.Hash(settings);
+            var before=oldReceipt.Files.ToDictionary(f=>f.Path,f=>Paths.Hash(Paths.Safe(gameRoot,f.Path)));
+            try
+            {
+                await installer.InstallAsync(plan,archives,null,default,i=>{if(i==1)throw new IOException("fixture stop");});
+                throw new IOException("Missed interruption");
+            }
+            catch(IOException e) when(e.Message=="fixture stop"){}
+            if(installer.Receipt(gameRoot)?.Version!=previousVersion||installer.Verify(gameRoot).Count!=0||Paths.Hash(settings)!=playerHash||
+               before.Any(p=>Paths.Hash(Paths.Safe(gameRoot,p.Key))!=p.Value))
+                throw new IOException("Rollback differs from previous signed installation");
+        }
         var receipt=await installer.InstallAsync(plan,archives,null,default);if(installer.Verify(gameRoot).Count>0)throw new IOException("Installed fixture differs");
+        if(receipt.Version!=plan.Version)throw new IOException("Wrong receipt version");
+        if(playerHash!=null)
+        {
+            File.Delete(Paths.Safe(gameRoot,PreSequelRuntime.Proxy));
+            if(!installer.Verify(gameRoot).Contains(PreSequelRuntime.Proxy))throw new IOException("Missing proxy went undetected");
+            await installer.RepairAsync(plan,archives,null,default);
+            if(installer.Verify(gameRoot).Count!=0)throw new IOException("Repair differs");
+        }
         // Read the profile the way the mod does, then apply the mod's own rules to what it points at.
         var profile=Paths.Safe(gameRoot,PreSequelRuntime.Profile);
         string Read(string key){var value=new System.Text.StringBuilder(1024);NativeProfile.GetPrivateProfileString("Diagnostics",key,"",value,value.Capacity,profile);return value.ToString();}
@@ -66,18 +111,24 @@ try
         if(entries.Length!=1||Path.GetFileName(entries[0])!=".tps-xr-owned.txt"||File.ReadAllText(entries[0])!=ownership||ownership.Length!=32)throw new IOException("XR directory would be refused");
         if(!File.Exists(loader)||Path.GetFileName(loader)!="openxr_loader.dll"||!File.Exists(manifest)||Read("NativeMonoXr")!="1")throw new IOException("OpenXR profile paths would be refused");
         var export=ManualExporter.Export(plan,archives,Path.Combine(exercise,"manual"),installer,null,default);
-        var documents=Path.Combine(exercise,"documents");var local=Path.Combine(exercise,"local");
-        var config=PreSequelUserSettings.EngineConfig(documents);Directory.CreateDirectory(Path.GetDirectoryName(config)!);File.Copy(tpsEngine,config);
-        var original=File.ReadAllBytes(config);
+        foreach(var file in plan.Modules.Single().Files.Where(f=>f.Kind=="copy"))
+            if(Paths.Hash(Paths.Safe(Path.Combine(exercise,"manual","files"),file.Path))!=file.Sha256)
+                throw new IOException("Manual export differs for "+file.Path);
+        foreach(var pair in plan.Modules.Single().Files.Single(f=>f.Kind=="ini").IniValues!)
+            if(pair.Key.StartsWith("Diagnostics/")&&Read(pair.Key["Diagnostics/".Length..])!=pair.Value)
+                throw new IOException("Installed value differs for "+pair.Key);
         PreSequelUserSettings.Apply(documents,local);var applied=File.ReadAllText(config,System.Text.Encoding.Latin1);
         File.Copy(config,Path.Combine(exercise,"WillowEngine.applied.ini"));
-        PreSequelUserSettings.SeedVrSettings(local);
+        if(PreSequelUserSettings.SeedVrSettings(local)!=(playerHash==null))throw new IOException("Unexpected VR settings reset");
         PreSequelUserSettings.Restore(documents,local);
         if(!File.ReadAllBytes(config).SequenceEqual(original))throw new IOException("Engine config restore differs");
         File.Copy(profile,Path.Combine(exercise,"PreSequelVR.installed.ini"));
         installer.Uninstall(gameRoot,default);
         if(receipt.Files.Any(f=>File.Exists(Paths.Safe(gameRoot,f.Path))))throw new IOException("Uninstall left files behind");
-        Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,runtimeManifest=manifest,engineLines=applied.Split('\n').Length,engineRestore="byte-exact",gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
+        if(playerHash!=null&&Paths.Hash(settings)!=playerHash)throw new IOException("Player settings changed");
+        if(Paths.Hash(exe)!=location.ExeHash||installer.Receipt(gameRoot)!=null)throw new IOException("Uninstall baseline differs");
+        Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",plan.Version,previousVersion,rollbackAndRepair=previousVersion!=null,playerHash,archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,runtimeManifest=manifest,engineLines=applied.Split('\n').Length,engineRestore="byte-exact",gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
+        if(previousVersion!=null)Console.WriteLine($"PASS {previousVersion} to {plan.Version}, interrupted update rollback, player settings and proxy repair");
         Console.WriteLine("PASS signed Pre-Sequel package: install, mod-side profile checks, manual export, settings apply/restore and uninstall");
     }
     else if(args is ["exercise-martha",var marthaCatalog,var marthaKey,var marthaBundle,var marthaDirectory])

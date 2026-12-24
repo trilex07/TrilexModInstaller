@@ -1220,8 +1220,10 @@ await Test("Trepang2 player settings survive every update and repair",async()=>
         var v2=Release("v2","1","5");await f.Installer.InstallAsync(v2.Plan,v2.Archives,null,default);
         Assert(Read().Get("Comfort/Vignette")=="0","first update reset a player setting");
         Assert(Read().Get("Render/Bob")=="1"&&Read().Get("Hands/New")=="5","changed defaults did not reach an untouched profile");
+        // Repair of a healthy installation is a no-op, so remove a file first.
+        var dll=Paths.Safe(f.Root,v2.Plan.Modules.Single().Files.Single(x=>x.Kind=="copy").Path);File.Delete(dll);
         await f.Installer.RepairAsync(v2.Plan,v2.Archives,null,default);
-        Assert(Read().Get("Comfort/Vignette")=="0","repair reset a player setting");
+        Assert(File.Exists(dll)&&Read().Get("Comfort/Vignette")=="0","repair reset a player setting");
         var v3=Release("v3","0","5");await f.Installer.InstallAsync(v3.Plan,v3.Archives,null,default);
         Assert(Read().Get("Comfort/Vignette")=="0"&&Read().Get("Render/Bob")=="0","second update reset a player setting");
         // A deleted key is a missing default, not a choice.

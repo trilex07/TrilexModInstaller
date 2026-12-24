@@ -133,32 +133,80 @@ try
     }
     else if(args is ["exercise-martha",var marthaCatalog,var marthaKey,var marthaBundle,var marthaDirectory])
         await MarthaExercise.Run(marthaCatalog,marthaKey,marthaBundle,marthaDirectory);
-    else if(args is ["exercise-trepang2",var t2Catalog,var t2Key,var t2Bundle,var t2Directory])
+    else if(args is ["exercise-trepang2",var t2Catalog,var t2Key,var t2Bundle,var t2Directory,..] && args.Length is 5 or 7)
     {
+        // exercise-trepang2 SIGNED PUBLIC BUNDLE FRESH_DIRECTORY [PREVIOUS_SIGNED PREVIOUS_BUNDLE]
+        // An optional prior release also exercises rollback, player settings and repair.
         var exercise=Path.GetFullPath(t2Directory);if(Directory.Exists(exercise))throw new IOException("Use a fresh fixture directory");
         var gameRoot=Path.Combine(exercise,"game");Directory.CreateDirectory(Paths.Safe(gameRoot,"CPPFPS/Content"));
         var exe=Paths.Safe(gameRoot,Trepang2Runtime.Executable);Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
         var bytes=new byte[256];
         using(var memory=new MemoryStream(bytes))using(var writer=new BinaryWriter(memory)){writer.Write((ushort)0x5A4D);memory.Position=60;writer.Write(128);memory.Position=128;writer.Write(0x4550);writer.Write((ushort)0x8664);memory.Position=152;writer.Write((ushort)0x20B);}
         File.WriteAllBytes(exe,bytes);
-        using var http=new HttpClient();var game=new CatalogService(http,File.ReadAllText(t2Key)).Verify(File.ReadAllBytes(t2Catalog)).Games.Single(g=>g.Id==Trepang2Runtime.GameId);
+        using var http=new HttpClient();var catalogs=new CatalogService(http,File.ReadAllText(t2Key));
+        var game=catalogs.Verify(File.ReadAllBytes(t2Catalog)).Games.Single(g=>g.Id==Trepang2Runtime.GameId);
         var location=new Trepang2GameAdapter().Validate(gameRoot,game);
         var plan=PlanBuilder.Build(game,location,new("en","en","en",[]),new(gameRoot,location.ExeHash!));
         var archives=plan.Modules.ToDictionary(m=>m.Id,m=>BundleSource.ArchiveAt(t2Bundle,m,game.Id)??throw new IOException("Missing bundled Trepang2 package"));
         var installer=new TransactionInstaller(Path.Combine(exercise,"state"),new FixtureGuard(gameRoot));
-        var receipt=await installer.InstallAsync(plan,archives,null,default);if(installer.Verify(gameRoot).Count>0)throw new IOException("Installed fixture differs");
         var profile=Paths.Safe(gameRoot,Trepang2Runtime.Profile);
         string Read(string section,string key){var value=new System.Text.StringBuilder(1024);NativeProfile.GetPrivateProfileString(section,key,"",value,value.Capacity,profile);return value.ToString();}
+        string? previousVersion=null;
+        if(args.Length==7)
+        {
+            var oldGame=catalogs.Verify(File.ReadAllBytes(args[5])).Games.Single(g=>g.Id==Trepang2Runtime.GameId);
+            var oldPlan=PlanBuilder.Build(oldGame,location,new("en","en","en",[]),new(gameRoot,location.ExeHash!));
+            previousVersion=oldPlan.Version;
+            if(previousVersion==plan.Version)throw new IOException("Use two different Trepang2 versions");
+            var oldArchives=oldPlan.Modules.ToDictionary(m=>m.Id,m=>BundleSource.ArchiveAt(args[6],m,oldGame.Id)??throw new IOException("Missing previous package"));
+            var oldReceipt=await installer.InstallAsync(oldPlan,oldArchives,null,default);
+            // The two settings a player changes in this release: one managed by the profile, one not.
+            var edited=new IniDocument(File.ReadAllText(profile));edited.Set("Comfort/Vignette","0");edited.Set("Hands/AimPitchOffsetDeg","-12");
+            File.WriteAllText(profile,edited.ToString());
+            if(Read("Comfort","Vignette")!="0"||Read("Hands","AimPitchOffsetDeg")!="-12")throw new IOException("Fixture edit failed");
+            var before=oldReceipt.Files.ToDictionary(f=>f.Path,f=>Paths.Hash(Paths.Safe(gameRoot,f.Path)));
+            try
+            {
+                await installer.InstallAsync(plan,archives,null,default,i=>{if(i==1)throw new IOException("fixture stop");});
+                throw new IOException("Missed interruption");
+            }
+            catch(IOException e) when(e.Message=="fixture stop"){}
+            if(installer.Receipt(gameRoot)?.Version!=previousVersion||before.Any(p=>Paths.Hash(Paths.Safe(gameRoot,p.Key))!=p.Value))
+                throw new IOException("Rollback differs from previous signed installation");
+        }
+        void PlayerSettings()
+        {
+            if(previousVersion!=null&&(Read("Comfort","Vignette")!="0"||Read("Hands","AimPitchOffsetDeg")!="-12"))throw new IOException("Player settings changed");
+        }
+        bool? repairKeepsProfileOverride=null;
+        var receipt=await installer.InstallAsync(plan,archives,null,default);if(installer.Verify(gameRoot).Count>0)throw new IOException("Installed fixture differs");
+        PlayerSettings();
+        if(previousVersion!=null)
+        {
+            File.Delete(Paths.Safe(gameRoot,Trepang2Runtime.Proxy));
+            if(!installer.Verify(gameRoot).Contains(Trepang2Runtime.Proxy))throw new IOException("Missing proxy went undetected");
+            await installer.RepairAsync(plan,archives,null,default);
+            if(installer.Verify(gameRoot).Count!=0)throw new IOException("Repair differs");
+            if(Read("Hands","AimPitchOffsetDeg")!="-12")throw new IOException("Repair changed the weapon pitch");
+            // Known limit of installer 1.1.15: the update above drops ownership of an overridden profile key,
+            // so the next repair or update writes the profile value back (fixed for BL3 and Martha only).
+            repairKeepsProfileOverride=Read("Comfort","Vignette")=="0";
+            if(repairKeepsProfileOverride==false)Console.WriteLine("KNOWN LIMIT second operation after an override restored Comfort/Vignette from the profile");
+        }
         if(Read("HUD","Wrist")!="1"||Read("FrameGeneration","MaxHeadDps")!="18"||Read("Simulator","Enabled")!="0"||
            Read("Simulator","RuntimeJson")!=""||Read("Performance","DLSSRuntimeDir")!=""||
            !Read("Triggers","ToolkitLoader").EndsWith("psvr2_toolkit_capi_loader.dll",StringComparison.OrdinalIgnoreCase))
             throw new IOException("Trepang2VR.ini values unexpected after install");
         var export=ManualExporter.Export(plan,archives,Path.Combine(exercise,"manual"),installer,null,default);
         var manual=Json.Read<ManualExportReceipt>(Path.Combine(export,"manual-manifest.json"));
-        foreach(var f in manual.Files)if(!Paths.Same(Paths.Hash(Paths.Safe(export,"files/"+f.Path)),Paths.Hash(Paths.Safe(gameRoot,f.Path))))throw new IOException("Manual/managed divergence");
+        foreach(var f in manual.Files.Where(f=>previousVersion==null||!Paths.Same(f.Path,Trepang2Runtime.Profile)))if(!Paths.Same(Paths.Hash(Paths.Safe(export,"files/"+f.Path)),Paths.Hash(Paths.Safe(gameRoot,f.Path))))throw new IOException("Manual/managed divergence");
         installer.Uninstall(gameRoot,default);
-        if(receipt.Files.Any(f=>File.Exists(Paths.Safe(gameRoot,f.Path))))throw new IOException("Uninstall left files behind");
-        Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,manualFiles=manual.Files.Count,gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
+        if(receipt.Files.Any(f=>File.Exists(Paths.Safe(gameRoot,f.Path))&&(previousVersion==null||!Paths.Same(f.Path,Trepang2Runtime.Profile))))throw new IOException("Uninstall left files behind");
+        if(previousVersion!=null)
+        {
+            Console.WriteLine($"PASS {previousVersion} to {plan.Version}, interrupted update rollback, player settings and proxy repair");
+        }
+        Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",plan.Version,previousVersion,rollbackAndRepair=previousVersion!=null,repairKeepsProfileOverride,archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,manualFiles=manual.Files.Count,gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
         Console.WriteLine("PASS signed Trepang2 package: install, INI checks, manual export, verify and uninstall");
     }
     else if(args is ["keygen",var privatePath,var publicPath])

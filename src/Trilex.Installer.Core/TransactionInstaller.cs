@@ -84,7 +84,7 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
             var old=previous?.Files.SingleOrDefault(x=>Paths.Same(x.Path,path));
             var original=old is not null?old.OriginalHash:live;var originalBackup=old?.Backup??("originals/"+id+"/"+path);
             if(old is null && live is not null && file.Kind!="ini" && !Paths.Same(live,file.BeforeSha256) && !Paths.Same(live,file.Sha256))throw new IOException("Unowned file conflict: "+path);
-            if(!repair && old is not null && file.Kind!="ini" && !Paths.Same(live,old.InstalledHash) && live is not null && !Paths.Same(live,old.OriginalHash))throw new IOException("Modified installed file: "+path+"; use Repair explicitly");
+            if(!repair && old is not null && file.Kind!="ini" && !DarknessPlayerSettings.Owns(plan.GameId,path) && !Paths.Same(live,old.InstalledHash) && live is not null && !Paths.Same(live,old.OriginalHash))throw new IOException("Modified installed file: "+path+"; use Repair explicitly");
             if(old is null && live is not null){var backup=Paths.Safe(state,originalBackup);Directory.CreateDirectory(Path.GetDirectoryName(backup)!);Paths.AtomicCopy(target,backup);}
             var prepared=Paths.Safe(txn,"prepared/"+path);Dictionary<string,string>? installedIni=null;Dictionary<string,string?>? originalIni=null;
             var rebuiltProfile=false;
@@ -92,7 +92,6 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
             {
                 var bl3=plan.GameId==Borderlands3Runtime.GameId && Paths.Same(path,Borderlands3Runtime.Profile);
                 var martha=plan.GameId==MarthaRuntime.GameId && Paths.Same(path,MarthaRuntime.Profile);
-                var trepang2=plan.GameId==Trepang2Runtime.GameId && Paths.Same(path,Trepang2Runtime.Profile);
                 var text=File.Exists(target)?File.ReadAllText(target):"";
                 // Win32 stops reading at the first NUL. Rebuild blank profiles, but do
                 // not discard a partially readable profile containing player data.
@@ -100,17 +99,15 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
                 if(martha&&text.Contains('\0'))throw new InvalidDataException("MarthaVR.ini contains embedded NULs. Back up the file and repair the text first.");
                 if(bl3&&text.Contains('\0'))throw new InvalidDataException("Corrupt Borderlands3VR.ini contains embedded NULs. Back up the file and repair the text first.");
                 var ini=new IniDocument(text);installedIni=[];originalIni=old?.OriginalIniValues is null?[]:new(old.OriginalIniValues);
+                var installerOwned=InstallerOwnedKeys(plan,previous,path);
                 foreach(var (key,value) in file.IniValues??throw new InvalidDataException("INI values missing"))
                 {
                     var current=ini.Get(key);
                     // Restore missing defaults, including those from an interrupted install. Existing overrides
-                    // remain user-owned even after a previous repair dropped ownership.
-                    if((bl3 || martha || trepang2) && old is not null)
-                    {
-                        if(current is not null && (old.IniValues?.TryGetValue(key,out var managed)!=true || current!=managed))
-                            continue;
-                    }
-                    else if(old?.IniValues?.TryGetValue(key,out var prior)==true && current!=prior){originalIni.Remove(key);continue;}
+                    // remain user-owned even after an earlier installer version dropped ownership.
+                    if(old is not null && current is not null && !installerOwned.Contains(key) &&
+                        (old.IniValues?.TryGetValue(key,out var managed)!=true || current!=managed))
+                        continue;
                     if(!originalIni.ContainsKey(key))originalIni[key]=current;
                     ini.Set(key,value);installedIni[key]=value;
                 }
@@ -140,6 +137,7 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
             }
             else Paths.AtomicCopy(Paths.Safe(stage,file.Entry),prepared);
             DarknessLanguageSettings.ApplyPrepared(plan,file,prepared);
+            DarknessPlayerSettings.CarryOver(plan.GameId,path,target,prepared);
             var after=Paths.Hash(prepared);
             if(file.Kind=="recipe"&&!Paths.Same(after,file.Sha256)&&!warnings.Any(w=>Paths.Same(w.Path,path)&&Paths.Same(w.ActualSha256,after)))throw new InvalidDataException("Reconstructed file changed after approval: "+path);
             var pristine=old is null || old.CanRestoreWhole&&(rebuiltProfile||Paths.Same(live,old.InstalledHash));
@@ -159,6 +157,14 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
         if(file.Kind=="ini")return false;
         var live=Paths.HashOrNull(Paths.Safe(root,file.Path));
         return !Paths.Same(live,file.InstalledHash)&&(live is not null||file.OriginalHash is null);
+    }
+    // Values computed or chosen in the installer. A differing value in the file is stale, not a player setting.
+    private static HashSet<string> InstallerOwnedKeys(InstallPlan plan,InstallReceipt? previous,string path)
+    {
+        if(plan.GameId==PreSequelRuntime.GameId && Paths.Same(path,PreSequelRuntime.Profile))return new(PreSequelRuntime.ComputedKeys,StringComparer.OrdinalIgnoreCase);
+        // The in-game menu can change the language too, so only a new choice in the installer replaces it.
+        if(previous is not null && Paths.Same(path,SingularityV7Settings.Profile))return new(SingularityV7Settings.ChangedChoices(previous.Choices,plan.Choices),StringComparer.OrdinalIgnoreCase);
+        return [];
     }
     private string? RestoreSource(string root,string state,OwnedFile file,string txn)
     {

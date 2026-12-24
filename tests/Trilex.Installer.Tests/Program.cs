@@ -1191,6 +1191,101 @@ await Test("Martha VR: channel 5, Steam identity, private loader, profile preser
     Assert(paths.All(p=>!File.Exists(Paths.Safe(root,p)))&&File.Exists(exe));
     Assert(File.ReadAllText(profile).Contains("Keep=1"));
 });
+await Test("Player settings of every managed INI survive updates and repairs",async()=>
+{
+    foreach(var (game,profile,key) in new[]{
+        ("wonderlands","OakGame/Binaries/Win64/WonderlandsVR.ini","HUD/HideCrosshair"),
+        ("singularity","Binaries/SingularityVR.ini","Input/TurnMode"),
+        ("singularity","Binaries/texture_override.ini","TextureQuality/Quality"),
+        (PreSequelRuntime.GameId,PreSequelRuntime.Profile,"Diagnostics/SampleFrames")})
+    foreach(var legacy in new[]{false,true})
+    {
+        var f=Fixture();var target=Paths.Safe(f.Root,profile);
+        (InstallPlan Plan,Dictionary<string,string> Archives) Release(string version,string other)
+        {
+            var seed=Package(f,version);
+            var m=seed with{Files=seed.Files.Select(x=>x.Kind!="ini"?x:x with{Path=profile,IniValues=new(){[key]="1",["Core/Other"]=other}}).ToList()};
+            return (f.Plan(m) with{GameId=game},Archives(f,m));
+        }
+        string? Read(string name)=>new IniDocument(File.ReadAllText(target)).Get(name);
+        var v1=Release("v1","a");await f.Installer.InstallAsync(v1.Plan,v1.Archives,null,default);
+        var ini=new IniDocument(File.ReadAllText(target));ini.Set(key,"2");File.WriteAllText(target,ini.ToString());
+        if(legacy)
+        {
+            var path=Path.Combine(f.Installer.StateDirectory(f.Root),"installed.json");var receipt=Json.Read<InstallReceipt>(path);
+            Assert(receipt.Files.Single(x=>x.Kind=="ini").IniValues!.Remove(key));Json.Write(path,receipt);
+        }
+        foreach(var (version,other) in new[]{("v2","b"),("v3","c")})
+        {
+            var next=Release(version,other);await f.Installer.InstallAsync(next.Plan,next.Archives,null,default);
+            Assert(Read(key)=="2",$"{profile} {version} update reset a player setting, legacy={legacy}");
+            Assert(Read("Core/Other")==other,"changed default did not reach an untouched setting");
+            File.Delete(Paths.Safe(f.Root,next.Plan.Modules.Single().Files.Single(x=>x.Kind=="copy").Path));
+            await f.Installer.RepairAsync(next.Plan,next.Archives,null,default);
+            Assert(f.Installer.Verify(f.Root).Count==0&&Read(key)=="2",$"{profile} repair reset a player setting, legacy={legacy}");
+        }
+        f.Installer.Uninstall(f.Root,default);Assert(Read(key)=="2"&&Read("Core/Other") is null);
+    }
+});
+await Test("Darkness II menu settings survive updates and repairs",async()=>
+{
+    var f=Fixture();var target=Path.Combine(f.Root,"Darkness2VR.ini");
+    (InstallPlan Plan,Dictionary<string,string> Archives) Release(string version,string width)
+    {
+        var seed=Package(f,version,$"[Render]\nRenderWidth={width}\n[Input]\nDoubleTapX=TOGGLE\n[VRSettings]\n");
+        var m=seed with{Files=[seed.Files[0] with{Path="Darkness2VR.ini"}]};
+        return (f.Plan(m) with{GameId="darkness2",Choices=new("en","en","en",[])},Archives(f,m));
+    }
+    IniDocument Read()=>new(File.ReadAllText(target));
+    void Play(){var ini=Read();ini.Set("VRSettings/AimIndicator","2");ini.Set("VRSettings/NISPercent","40");ini.Set("Input/TentacleButtonThrow","1");ini.Set("Input/DoubleTapX","OFF");ini.Set("VRSettings/PolishText","1");File.WriteAllText(target,ini.ToString());}
+    void Kept(string step,string width)
+    {
+        var ini=Read();Assert(ini.Get("VRSettings/AimIndicator")=="2"&&ini.Get("VRSettings/NISPercent")=="40"&&ini.Get("Input/TentacleButtonThrow")=="1"&&ini.Get("Input/DoubleTapX")=="OFF",step+" reset a menu setting");
+        Assert(ini.Get("Render/RenderWidth")==width&&ini.Get("VRSettings/PolishText")=="0"&&f.Installer.Verify(f.Root).Count==0,step+" did not apply the release profile");
+    }
+    var v1=Release("v1","1");await f.Installer.InstallAsync(v1.Plan,v1.Archives,null,default);
+    Assert(Read().Get("VRSettings/AimIndicator") is null&&f.Installer.Verify(f.Root).Count==0);
+    Play();await f.Installer.RepairAsync(v1.Plan,v1.Archives,null,default);Kept("repair","1");
+    Play();var v2=Release("v2","2");await f.Installer.RepairAsync(v2.Plan,v2.Archives,null,default);Kept("update through repair","2");
+    Play();var v3=Release("v3","3");await f.Installer.InstallAsync(v3.Plan,v3.Archives,null,default);Kept("update","3");
+    // An unreadable profile is rebuilt instead of blocking the repair.
+    foreach(var damage in new[]{"","\0\0\0","[VRSettings]\nAimIndicator=1\nAimIndicator=2\n"})
+    {
+        File.WriteAllText(target,damage);await f.Installer.RepairAsync(v3.Plan,v3.Archives,null,default);
+        Assert(Read().Get("Render/RenderWidth")=="3"&&Read().Get("VRSettings/AimIndicator") is null&&f.Installer.Verify(f.Root).Count==0);
+    }
+    File.Delete(target);await f.Installer.RepairAsync(v3.Plan,v3.Archives,null,default);Assert(f.Installer.Verify(f.Root).Count==0);
+    f.Installer.Uninstall(f.Root,default);Assert(!File.Exists(target));
+});
+await Test("Pre-Sequel paths written by the installer are always restored",async()=>
+{
+    const string key="Diagnostics/NativeMonoXrLoader";
+    var f=Fixture();var seed=Package(f);
+    var m=seed with{Files=seed.Files.Select(x=>x.Kind!="ini"?x:x with{Path=PreSequelRuntime.Profile,IniValues=new(){[key]="C:/right.dll"}}).ToList()};
+    var plan=f.Plan(m) with{GameId=PreSequelRuntime.GameId};var archives=Archives(f,m);var target=Paths.Safe(f.Root,PreSequelRuntime.Profile);
+    await f.Installer.InstallAsync(plan,archives,null,default);
+    File.WriteAllText(target,"[Diagnostics]\nNativeMonoXrLoader=C:/wrong.dll\n");
+    Assert(f.Installer.Verify(f.Root).Contains(PreSequelRuntime.Profile));
+    await f.Installer.RepairAsync(plan,archives,null,default);
+    Assert(new IniDocument(File.ReadAllText(target)).Get(key)=="C:/right.dll"&&f.Installer.Verify(f.Root).Count==0);
+});
+await Test("Singularity keeps the in-game language until the installer choice changes",async()=>
+{
+    const string text="Localization/PolishLanguage",speech="Localization/NativePolishSpeech";
+    var f=Fixture();var m=Package(f) with{Id="portable-settings"};var archives=Archives(f,m);var target=Paths.Safe(f.Root,SingularityV7Settings.Profile);
+    Task Install(string textLanguage,string voiceLanguage)
+    {
+        var choices=new InstallChoices(textLanguage,voiceLanguage,"en",[]);
+        return f.Installer.InstallAsync(f.Plan(m) with{Choices=choices,Modules=SingularityV7Settings.Apply([m],choices)},archives,null,default);
+    }
+    string? Read(string key)=>new IniDocument(File.ReadAllText(target)).Get(key);
+    void Edit(string key,string value){var ini=new IniDocument(File.ReadAllText(target));ini.Set(key,value);File.WriteAllText(target,ini.ToString());}
+    await Install("pl","pl");Assert(Read(text)=="1"&&Read(speech)=="1");
+    Edit(text,"0");await Install("pl","pl");await Install("pl","pl");Assert(Read(text)=="0","same choice reset the in-game language");
+    await Install("en","en");Assert(Read(text)=="0"&&Read(speech)=="0");
+    Edit(text,"0");Edit(speech,"1");await Install("pl","en");Assert(Read(text)=="1"&&Read(speech)=="1","only the changed choice may be applied");
+    await Install("pl","pl");Assert(Read(text)=="1"&&Read(speech)=="1"&&f.Installer.Verify(f.Root).Count==0);
+});
 await Test("Trepang2 player settings survive every update and repair",async()=>
 {
     foreach(var legacy in new[]{false,true})

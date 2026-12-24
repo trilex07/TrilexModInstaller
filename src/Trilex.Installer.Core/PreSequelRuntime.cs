@@ -16,6 +16,9 @@ public static class PreSequelRuntime
     public const string OwnershipMarker = XrDirectory + "/.tps-xr-owned.txt";
     // Content of the shipped marker file; the mod compares it with the profile value.
     public const string OwnershipId = "6f2b8c1e4a9d4f07b3c5e8a1d2f40b76";
+    // Configure computes these for this PC; the mod does not start with other values.
+    public static readonly string[] ComputedKeys =
+        ["Diagnostics/NativeMonoXrLoader", "Diagnostics/NativeMonoXrManifest", "Diagnostics/NativeMonoXrDirectory", "Diagnostics/NativeMonoXrOwnership"];
     // The mod's own limit for the XR directory path.
     private const int MaximumXrPath = 180;
     private static readonly string[] Documents =

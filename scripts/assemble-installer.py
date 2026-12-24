@@ -1,16 +1,17 @@
-"""Assemble the installer 1.1.16 ZIP and its unsigned update manifest. This script never signs or publishes.
+"""Assemble the installer ZIP and its unsigned update manifest. This script never signs or publishes.
 
 LIVE holds the assets of the current public release. The signed channel 5 catalog is reused unchanged.
-Usage: assemble-1.1.16.py LIVE TrilexModInstaller.exe FRESH_OUTPUT
+Usage: assemble-installer.py LIVE TrilexModInstaller.exe FRESH_OUTPUT
 """
 from pathlib import Path
 import base64
 import hashlib
 import json
+import re
 import sys
 import zipfile
 
-VERSION = "1.1.16"
+VERSION = re.search(r"<Version>([\d.]+)</Version>", (Path(__file__).resolve().parents[1] / "Directory.Build.props").read_text(encoding="utf-8"))[1]
 NAME = "TrilexModInstaller-win-x64.zip"
 URL = f"https://github.com/trilex07/TrilexModInstaller/releases/download/installer-{VERSION}/{NAME}"
 sha = lambda data: hashlib.sha256(data).hexdigest()

@@ -1191,6 +1191,47 @@ await Test("Martha VR: channel 5, Steam identity, private loader, profile preser
     Assert(paths.All(p=>!File.Exists(Paths.Safe(root,p)))&&File.Exists(exe));
     Assert(File.ReadAllText(profile).Contains("Keep=1"));
 });
+await Test("Trepang2 player settings survive every update and repair",async()=>
+{
+    foreach(var legacy in new[]{false,true})
+    {
+        var f=Fixture();var target=Paths.Safe(f.Root,Trepang2Runtime.Profile);
+        (InstallPlan Plan,Dictionary<string,string> Archives) Release(string version,string bob,string? added=null)
+        {
+            var seed=Package(f,version);
+            Dictionary<string,string> values=new(){["Comfort/Vignette"]="1",["Render/Bob"]=bob,["VR/D3D12"]="1"};
+            if(added is not null)values["Hands/New"]=added;
+            var m=seed with{Files=seed.Files.Select(x=>x.Kind!="ini"?x:x with{Path=Trepang2Runtime.Profile,IniValues=values}).ToList()};
+            return (f.Plan(m) with{GameId=Trepang2Runtime.GameId},Archives(f,m));
+        }
+        IniDocument Read()=>new(File.ReadAllText(target));
+        void Edit(Action<IniDocument> change){var ini=Read();change(ini);File.WriteAllText(target,ini.ToString());}
+        var v1=Release("v1","0");await f.Installer.InstallAsync(v1.Plan,v1.Archives,null,default);
+        Edit(ini=>{ini.Set("Comfort/Vignette","0");ini.Set("Hands/AimPitchOffsetDeg","-15");});
+        if(legacy)
+        {
+            // Installer 1.1.15 kept the edit on its first update, but dropped the key from the receipt.
+            var path=Path.Combine(f.Installer.StateDirectory(f.Root),"installed.json");
+            var receipt=Json.Read<InstallReceipt>(path);
+            foreach(var file in receipt.Files.Where(x=>x.Kind=="ini"))Assert(file.IniValues!.Remove("Comfort/Vignette"));
+            Json.Write(path,receipt);
+        }
+        // Untouched defaults still follow the release, and a new default is still added.
+        var v2=Release("v2","1","5");await f.Installer.InstallAsync(v2.Plan,v2.Archives,null,default);
+        Assert(Read().Get("Comfort/Vignette")=="0","first update reset a player setting");
+        Assert(Read().Get("Render/Bob")=="1"&&Read().Get("Hands/New")=="5","changed defaults did not reach an untouched profile");
+        await f.Installer.RepairAsync(v2.Plan,v2.Archives,null,default);
+        Assert(Read().Get("Comfort/Vignette")=="0","repair reset a player setting");
+        var v3=Release("v3","0","5");await f.Installer.InstallAsync(v3.Plan,v3.Archives,null,default);
+        Assert(Read().Get("Comfort/Vignette")=="0"&&Read().Get("Render/Bob")=="0","second update reset a player setting");
+        // A deleted key is a missing default, not a choice.
+        Edit(ini=>ini.Set("VR/D3D12",null));await f.Installer.RepairAsync(v3.Plan,v3.Archives,null,default);
+        Assert(Read().Get("VR/D3D12")=="1","repair did not restore a missing default");
+        Assert(f.Installer.Verify(f.Root).Count==0);
+        f.Installer.Uninstall(f.Root,default);
+        Assert(Read().Get("Comfort/Vignette")=="0"&&Read().Get("Hands/AimPitchOffsetDeg")=="-15"&&Read().Get("VR/D3D12") is null);
+    }
+});
 await Test("Trepang2 x64 adapter, catalog channel 3, DX12/DX11 launch, export and uninstall",async()=>
 {
     var f=Fixture();var bin=Paths.Safe(f.Root,Trepang2Runtime.Proxy);Directory.CreateDirectory(Path.GetDirectoryName(bin)!);Directory.CreateDirectory(Paths.Safe(f.Root,"CPPFPS/Content"));

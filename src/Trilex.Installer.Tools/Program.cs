@@ -178,7 +178,6 @@ try
         {
             if(previousVersion!=null&&(Read("Comfort","Vignette")!="0"||Read("Hands","AimPitchOffsetDeg")!="-12"))throw new IOException("Player settings changed");
         }
-        bool? repairKeepsProfileOverride=null;
         var receipt=await installer.InstallAsync(plan,archives,null,default);if(installer.Verify(gameRoot).Count>0)throw new IOException("Installed fixture differs");
         PlayerSettings();
         if(previousVersion!=null)
@@ -187,11 +186,8 @@ try
             if(!installer.Verify(gameRoot).Contains(Trepang2Runtime.Proxy))throw new IOException("Missing proxy went undetected");
             await installer.RepairAsync(plan,archives,null,default);
             if(installer.Verify(gameRoot).Count!=0)throw new IOException("Repair differs");
-            if(Read("Hands","AimPitchOffsetDeg")!="-12")throw new IOException("Repair changed the weapon pitch");
-            // Known limit of installer 1.1.15: the update above drops ownership of an overridden profile key,
-            // so the next repair or update writes the profile value back (fixed for BL3 and Martha only).
-            repairKeepsProfileOverride=Read("Comfort","Vignette")=="0";
-            if(repairKeepsProfileOverride==false)Console.WriteLine("KNOWN LIMIT second operation after an override restored Comfort/Vignette from the profile");
+            // Installer 1.1.15 lost an overridden profile key here, on the second operation after the edit.
+            PlayerSettings();
         }
         if(Read("HUD","Wrist")!="1"||Read("FrameGeneration","MaxHeadDps")!="18"||Read("Simulator","Enabled")!="0"||
            Read("Simulator","RuntimeJson")!=""||Read("Performance","DLSSRuntimeDir")!=""||
@@ -206,7 +202,7 @@ try
         {
             Console.WriteLine($"PASS {previousVersion} to {plan.Version}, interrupted update rollback, player settings and proxy repair");
         }
-        Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",plan.Version,previousVersion,rollbackAndRepair=previousVersion!=null,repairKeepsProfileOverride,archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,manualFiles=manual.Files.Count,gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
+        Json.Write(Path.Combine(exercise,"verification.json"),new{status="PASS",plan.Version,previousVersion,rollbackAndRepair=previousVersion!=null,archive=plan.Modules.Single().ArchiveSha256,files=receipt.Files.Count,manualFiles=manual.Files.Count,gameLaunched=false,source="synthetic PE header, never executed",headset="NOT RUN"});
         Console.WriteLine("PASS signed Trepang2 package: install, INI checks, manual export, verify and uninstall");
     }
     else if(args is ["keygen",var privatePath,var publicPath])

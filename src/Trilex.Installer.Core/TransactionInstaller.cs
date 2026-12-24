@@ -92,6 +92,7 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
             {
                 var bl3=plan.GameId==Borderlands3Runtime.GameId && Paths.Same(path,Borderlands3Runtime.Profile);
                 var martha=plan.GameId==MarthaRuntime.GameId && Paths.Same(path,MarthaRuntime.Profile);
+                var trepang2=plan.GameId==Trepang2Runtime.GameId && Paths.Same(path,Trepang2Runtime.Profile);
                 var text=File.Exists(target)?File.ReadAllText(target):"";
                 // Win32 stops reading at the first NUL. Rebuild blank profiles, but do
                 // not discard a partially readable profile containing player data.
@@ -104,7 +105,7 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
                     var current=ini.Get(key);
                     // Restore missing defaults, including those from an interrupted install. Existing overrides
                     // remain user-owned even after a previous repair dropped ownership.
-                    if((bl3 || martha) && old is not null)
+                    if((bl3 || martha || trepang2) && old is not null)
                     {
                         if(current is not null && (old.IniValues?.TryGetValue(key,out var managed)!=true || current!=managed))
                             continue;

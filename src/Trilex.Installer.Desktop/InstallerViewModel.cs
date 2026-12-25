@@ -32,7 +32,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     private readonly HttpClient http=CatalogService.CreateHttpClient();
     private readonly CatalogService catalogs;
     private readonly TransactionInstaller installer;
-    private static IGameAdapter? AdapterFor(string id) => id switch {"singularity"=>new SingularityGameAdapter(),"darkness2"=>new Darkness2GameAdapter(),"wonderlands"=>new WonderlandsGameAdapter(),"rapture"=>new RaptureGameAdapter(),Borderlands3Runtime.GameId=>new Borderlands3GameAdapter(),PreSequelRuntime.GameId=>new PreSequelGameAdapter(),Trepang2Runtime.GameId=>new Trepang2GameAdapter(),MarthaRuntime.GameId=>new MarthaGameAdapter(),_=>null};
+    private static IGameAdapter? AdapterFor(string id) => id switch {"singularity"=>new SingularityGameAdapter(),"darkness2"=>new Darkness2GameAdapter(),"wonderlands"=>new WonderlandsGameAdapter(),"rapture"=>new RaptureGameAdapter(),Borderlands3Runtime.GameId=>new Borderlands3GameAdapter(),PreSequelRuntime.GameId=>new PreSequelGameAdapter(),Trepang2Runtime.GameId=>new Trepang2GameAdapter(),MarthaRuntime.GameId=>new MarthaGameAdapter(),CrisolRuntime.GameId=>new CrisolGameAdapter(),_=>null};
     private IGameAdapter adapter=>AdapterFor(gameId)??throw new InvalidOperationException("Unsupported game: "+gameId);
     private Catalog catalog;
     private string gameId="singularity";
@@ -174,6 +174,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     public string RaptureTile=>tiles.GetValueOrDefault("rapture","");
     public string PreSequelTile=>tiles.GetValueOrDefault(PreSequelRuntime.GameId,"");
     public string MarthaTile=>tiles.GetValueOrDefault(MarthaRuntime.GameId,"");
+    public string CrisolTile=>tiles.GetValueOrDefault(CrisolRuntime.GameId,"");
     public string Trepang2Tile=>tiles.GetValueOrDefault(Trepang2Runtime.GameId,"");
     private string installerUpdate="";private string? installerUpdatePage;
     public string InstallerUpdateText{get=>installerUpdate;private set{installerUpdate=value;Changed();Changed(nameof(InstallerUpdateVisibility));}}
@@ -259,7 +260,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
             catch(Exception e)when(e is IOException or UnauthorizedAccessException or InvalidDataException){Log("Library scan "+game.Id+": "+e.Message);tile=V(latest);}
             tiles[game.Id]=tile;
         }
-        Changed(nameof(SingularityTile));Changed(nameof(DarknessTile));Changed(nameof(WonderlandsTile));Changed(nameof(RaptureTile));Changed(nameof(Borderlands3Tile));Changed(nameof(PreSequelTile));Changed(nameof(Trepang2Tile));Changed(nameof(MarthaTile));
+        Changed(nameof(SingularityTile));Changed(nameof(DarknessTile));Changed(nameof(WonderlandsTile));Changed(nameof(RaptureTile));Changed(nameof(Borderlands3Tile));Changed(nameof(PreSequelTile));Changed(nameof(Trepang2Tile));Changed(nameof(MarthaTile));Changed(nameof(CrisolTile));
     }
     private async Task AutoVerify(CancellationToken ct)
     {
@@ -299,7 +300,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         var summary=Activity;
         Activity=summary+"\n"+L["Finishing"];
         await ScanLibrary(ct);
-        var next=gameId==MarthaRuntime.GameId ? L["FinishedMartha"] : L["FinishedNext"]+(gameId==PreSequelRuntime.GameId?"\n"+L["FinishedPreSequel"]:gameId==Trepang2Runtime.GameId?"\n"+L["FinishedTrepang2"]:"");
+        var next=gameId==MarthaRuntime.GameId ? L["FinishedMartha"] : gameId==CrisolRuntime.GameId ? L["FinishedCrisol"] : L["FinishedNext"]+(gameId==PreSequelRuntime.GameId?"\n"+L["FinishedPreSequel"]:gameId==Trepang2Runtime.GameId?"\n"+L["FinishedTrepang2"]:"");
         Activity=L["Finished"]+" "+next.Replace("\n"," ")+"\n"+summary;
         Log("Installation finished");
         MessageBox.Show(Application.Current.MainWindow,L["Finished"]+"\n\n"+next,"Trilex Mod Installer",MessageBoxButton.OK,MessageBoxImage.Information);
@@ -372,7 +373,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
             }
             consent=new(location.Root,location.ExeHash!);
         }
-        var prerequisites=IsWonderlands||IsRapture||gameId==Borderlands3Runtime.GameId||gameId==Trepang2Runtime.GameId||gameId==MarthaRuntime.GameId||ManualExport?new PrerequisiteResult(true,"Bundled static-CRT proxy; target prerequisites documented in README"):WindowsPrerequisites.Inspect(gameId==PreSequelRuntime.GameId?["msvcp140_2.dll"]:[]);
+        var prerequisites=IsWonderlands||IsRapture||gameId==Borderlands3Runtime.GameId||gameId==Trepang2Runtime.GameId||gameId==MarthaRuntime.GameId||gameId==CrisolRuntime.GameId||ManualExport?new PrerequisiteResult(true,"Bundled static-CRT proxy; target prerequisites documented in README"):WindowsPrerequisites.Inspect(gameId==PreSequelRuntime.GameId?["msvcp140_2.dll"]:[]);
         if(!prerequisites.Present)throw new InvalidOperationException(prerequisites.Detail+"\nMicrosoft Visual C++ v14 x86: "+WindowsPrerequisites.VisualCppX86Url+(ui=="pl"?"\nZainstaluj wymagany pakiet Microsoft i ponów sprawdzanie.":"\nInstall the Microsoft prerequisite, then review again."));
         var selected=Modules.Where(x=>x.Selected).Select(x=>x.Manifest.Id).ToList();
         var choices=new InstallChoices(IsSingularity?text:selected.Contains("polish-text")?"pl":"en",IsSingularity?voice:"en",ui,selected);
@@ -439,6 +440,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         if(gameId==PreSequelRuntime.GameId&&!ManualExport)ReviewText+="\n\n"+(ui=="pl"?"Instalator ustawi w WillowEngine.ini gry rozdzielczość stereo 5008×2816 i wyłączy kilka efektów; odinstalowanie przywróci poprzednie wartości. Wymagany SteamVR.":"The installer sets the 5008×2816 stereo render size and turns off a few effects in the game's WillowEngine.ini; uninstalling restores the previous values. SteamVR is required.");
         if(gameId==Trepang2Runtime.GameId&&!ManualExport)ReviewText+="\n\n"+(ui=="pl"?"Uruchamiaj Trepang2 z parametrem -dx12 (opcja uruchamiania Steam lub przycisk Uruchom grę) przy włączonym SteamVR.":"Launch Trepang2 with -dx12 (Steam launch option or Run the game) with SteamVR running.");
         if(gameId==MarthaRuntime.GameId)ReviewText+="\n\n"+L["FinishedMartha"];
+        if(gameId==CrisolRuntime.GameId)ReviewText+="\n\n"+L["FinishedCrisol"];
         if(ManualExport)ReviewText+="\n\n"+L["ManualHint"];
         showReview=true;Changed(nameof(ReviewVisibility));Changed(nameof(CanInstall));Activity=L["ReviewHint"]; Log(ManualExport?"Manual export ready; awaiting destination confirmation":"Selection validated; ready to install");
     }

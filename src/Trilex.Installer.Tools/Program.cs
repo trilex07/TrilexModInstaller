@@ -133,6 +133,8 @@ try
     }
     else if(args is ["exercise-martha",var marthaCatalog,var marthaKey,var marthaBundle,var marthaDirectory])
         await MarthaExercise.Run(marthaCatalog,marthaKey,marthaBundle,marthaDirectory);
+    else if(args is ["exercise-crisol",var crisolCatalog,var crisolKey,var crisolBundle,var crisolGame,var crisolDirectory])
+        await CrisolExercise.Run(crisolCatalog,crisolKey,crisolBundle,crisolGame,crisolDirectory);
     else if(args is ["exercise-trepang2",var t2Catalog,var t2Key,var t2Bundle,var t2Directory,..] && args.Length is 5 or 7)
     {
         // exercise-trepang2 SIGNED PUBLIC BUNDLE FRESH_DIRECTORY [PREVIOUS_SIGNED PREVIOUS_BUNDLE]

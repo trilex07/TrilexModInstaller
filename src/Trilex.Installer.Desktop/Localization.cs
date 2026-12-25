@@ -9,6 +9,8 @@ public sealed class Localization : INotifyPropertyChanged
     public string this[string key]=>Words.TryGetValue(key,out var value)?(Language=="pl"?value.Pl:value.En):key;
     private static readonly Dictionary<string,(string En,string Pl)> Words=new()
     {
+        ["FinishedCrisol"]=("Start Steam and connect your headset, then use Run the game. The game starts only in VR this way; a normal start from Steam stays flat.",
+            "Włącz Steam i podłącz gogle, a potem wybierz Uruchom grę. Tylko taki start włącza VR; zwykłe uruchomienie ze Steam daje płaski obraz."),
         ["FinishedMartha"]=($"Connect your headset and use Run the game. To start from Steam, set these launch options\n{Core.MarthaRuntime.LaunchOptions}\n\nFor Quest 3 at 72 Hz, set Synchronous Spacewarp to Disabled in Virtual Desktop.",
             $"Podłącz gogle i wybierz Uruchom grę. Jeśli grasz bezpośrednio ze Steam, ustaw opcje uruchamiania\n{Core.MarthaRuntime.LaunchOptions}\n\nNa Quest 3 przy 72 Hz ustaw Synchronous Spacewarp na Disabled w Virtual Desktop."),
         ["EpicVersion"]=("Epic Games version", "Wersja Epic Games"),

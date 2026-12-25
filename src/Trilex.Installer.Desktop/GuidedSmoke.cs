@@ -8,7 +8,7 @@ namespace Trilex.Installer.Desktop;
 
 internal static class GuidedSmoke
 {
-    internal static async Task Run(string directory,bool marthaOnly=false)
+    internal static async Task Run(string directory,bool marthaOnly=false,bool crisolOnly=false)
     {
         if (Directory.Exists(directory)) throw new IOException("Choose a new smoke output folder.");
         Directory.CreateDirectory(directory);
@@ -32,6 +32,24 @@ internal static class GuidedSmoke
             }
             Render("01-games");
             var games=window.Library.Children.OfType<Button>();
+            if(crisolOnly)
+            {
+                var tile=games.Single(b=>((StackPanel)b.Content).Children.OfType<TextBlock>().Single().Text=="Crisol VR");
+                window.PageScroll.ScrollToEnd();
+                Render("02-crisol-tile");
+                Click(tile);
+                if(model.GameId!=Core.CrisolRuntime.GameId || model.HasFullPackage)
+                    throw new InvalidDataException("Crisol tile or package mismatch");
+                Render("03-crisol-method");
+                window.ShowInstallOptions();
+                if(window.MarthaLaunch.Visibility!=Visibility.Visible || window.CustomCard.Visibility!=Visibility.Collapsed ||
+                    !window.MarthaArguments.Text.EndsWith("Launch-CrisolVR.ps1\" %command%"))
+                    throw new InvalidDataException("Incorrect Crisol launch instructions");
+                Render("04-crisol-install");
+                model.Offline=true;
+                await model.SaveManualZip(Path.Combine(directory,"CrisolVR-Basic.zip"),false,default);
+                return;
+            }
             if(marthaOnly)
             {
                 var tile=games.Single(b=>((StackPanel)b.Content).Children.OfType<TextBlock>().Single().Text=="Martha Is Dead VR");

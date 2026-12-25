@@ -1237,10 +1237,10 @@ await Test("Darkness II menu settings survive updates and repairs",async()=>
         return (f.Plan(m) with{GameId="darkness2",Choices=new("en","en","en",[])},Archives(f,m));
     }
     IniDocument Read()=>new(File.ReadAllText(target));
-    void Play(){var ini=Read();ini.Set("VRSettings/AimIndicator","2");ini.Set("VRSettings/NISPercent","40");ini.Set("Input/TentacleButtonThrow","1");ini.Set("Input/DoubleTapX","OFF");ini.Set("VRSettings/PolishText","1");File.WriteAllText(target,ini.ToString());}
+    void Play(){var ini=Read();ini.Set("VRSettings/AimIndicator","2");ini.Set("VRSettings/LeftHanded","1");ini.Set("VRSettings/SwapSticks","1");ini.Set("VRSettings/NISPercent","40");ini.Set("Input/TentacleButtonThrow","1");ini.Set("Input/DoubleTapX","OFF");ini.Set("VRSettings/PolishText","1");File.WriteAllText(target,ini.ToString());}
     void Kept(string step,string width)
     {
-        var ini=Read();Assert(ini.Get("VRSettings/AimIndicator")=="2"&&ini.Get("VRSettings/NISPercent")=="40"&&ini.Get("Input/TentacleButtonThrow")=="1"&&ini.Get("Input/DoubleTapX")=="OFF",step+" reset a menu setting");
+        var ini=Read();Assert(ini.Get("VRSettings/AimIndicator")=="2"&&ini.Get("VRSettings/LeftHanded")=="1"&&ini.Get("VRSettings/SwapSticks")=="1"&&ini.Get("VRSettings/NISPercent")=="40"&&ini.Get("Input/TentacleButtonThrow")=="1"&&ini.Get("Input/DoubleTapX")=="OFF",step+" reset a menu setting");
         Assert(ini.Get("Render/RenderWidth")==width&&ini.Get("VRSettings/PolishText")=="0"&&f.Installer.Verify(f.Root).Count==0,step+" did not apply the release profile");
     }
     var v1=Release("v1","1");await f.Installer.InstallAsync(v1.Plan,v1.Archives,null,default);
@@ -1328,6 +1328,72 @@ await Test("Trepang2 player settings survive every update and repair",async()=>
         f.Installer.Uninstall(f.Root,default);
         Assert(Read().Get("Comfort/Vignette")=="0"&&Read().Get("Hands/AimPitchOffsetDeg")=="-15"&&Read().Get("VR/D3D12") is null);
     }
+});
+await Test("Crisol VR: channel 6, exact game build, launcher start, player files kept and isolation",async()=>
+{
+    var f=Fixture();
+    var root=Path.Combine(f.Root,"steamapps","common","Crisol Theater of Idols");
+    string At(string path)=>Paths.Safe(root,path);
+    var exe=At(CrisolRuntime.Executable);
+    Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+    Directory.CreateDirectory(At("CRToiPrototype/Content"));
+    var pe=new byte[512];
+    using(var writer=new BinaryWriter(new MemoryStream(pe)))
+    {
+        writer.Write((ushort)0x5a4d);writer.BaseStream.Position=60;writer.Write(128);
+        writer.BaseStream.Position=128;writer.Write(0x4550);writer.Write((ushort)0x8664);
+        writer.BaseStream.Position=152;writer.Write((ushort)0x20b);
+    }
+    File.WriteAllBytes(exe,pe);
+    File.WriteAllText(Path.Combine(f.Root,"steamapps","appmanifest_1790930.acf"),
+        "\"AppState\" { \"appid\" \"1790930\" \"installdir\" \"Crisol Theater of Idols\" }");
+    var initial=Package(f);
+    var paths=new[]{CrisolRuntime.Proxy,CrisolRuntime.Launcher}.Concat(new[]{"install-manifest.json","crisol_startup_owner.exe","crisol_observer_control.exe",
+        "crisol_steamvr_pacing.exe","openxr_loader.dll","README-CrisolVR.txt","LICENSE-OpenVR.txt","LICENSE-OpenXR.txt","LICENSE-AMD-FidelityFX.txt"}
+        .Select(name=>CrisolRuntime.Support+name)).ToArray();
+    var module=initial with {Files=paths.Select(path=>initial.Files[0] with {Path=path}).ToList()};
+    var game=new GameManifest(CrisolRuntime.GameId,"Crisol VR","preview",nameof(CrisolGameAdapter),
+        CrisolRuntime.SteamAppId,CrisolRuntime.Executable,[Paths.Hash(exe)],[module]);
+    var adapter=new CrisolGameAdapter();
+    Assert(adapter.Validate(root,game) is {Compatible:false,ExeHash:null}); // No Steam start program yet.
+    File.WriteAllText(At(CrisolRuntime.Bootstrap),"bootstrap fixture");
+    var location=adapter.Detect([f.Root],game).Single();
+    Assert(location.Compatible && Paths.Same(root,location.Root));
+    // Another game build is refused without the "try anyway" question: the hooks fit one build only.
+    var other=game with{ExeSha256=[new string('F',64)]};
+    Assert(!ExecutableCompatibility.CanTry(other,adapter.Validate(root,other)));
+    Assert(ProcessGuardPolicy.Refusal(root,1,2,"CRToiPrototype-Win64-Shipping",null)!=null);
+    Assert(ProcessGuardPolicy.Refusal(root,1,2,"CrisolTheaterOfIdols.exe",null)!=null);
+    Assert(ProcessGuardPolicy.Refusal(root,1,2,"Steam",null)==null);
+    foreach(var wrong in new[]{CrisolRuntime.Executable,CrisolRuntime.Bootstrap,CrisolRuntime.Support+"InputProfile.ini",CrisolRuntime.Support+"other.exe",MarthaRuntime.Proxy})
+        await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{Modules=[module with{Files=[..module.Files.Skip(1),module.Files[0] with{Path=wrong}]}]})));
+    foreach(var wrong in new[]{CrisolRuntime.Executable,CrisolRuntime.Bootstrap,CrisolRuntime.Support+"other.exe",CrisolRuntime.Support+"other.ps1"})
+        await Reject(()=>Sync(()=>Paths.AllowedTarget(wrong)));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(f.Game(module))));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{SteamAppId="515960"})));
+    using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    var old=Envelope(new(1,"1.1.189",DateTimeOffset.UtcNow.AddDays(1),[f.Game(initial)]),key);
+    var latest=Envelope(new(1,"1.1.190",DateTimeOffset.UtcNow.AddDays(1),[f.Game(initial),game]),key);
+    using var http=new HttpClient(new ReleaseCatalogHttp(old,old,old,old,latest));
+    var service=new CatalogService(http,key.ExportSubjectPublicKeyInfoPem());
+    var fetched=await service.FetchLatestAsync(default);
+    Assert(fetched.Version=="1.1.190"&&service.LastVerifiedEnvelope!.SequenceEqual(latest));
+    var plan=PlanBuilder.Build(fetched.Games.Single(g=>g.Id==game.Id),location,new("en","en","pl",[]));
+    var archives=Archives(f,module);
+    var receipt=await f.Installer.InstallAsync(plan,archives,null,default);
+    var start=GameLauncher.CreateStartInfo(game,location,receipt);
+    Assert(!start.UseShellExecute&&start.FileName==CrisolRuntime.PowerShell&&start.ArgumentList[^2]==At(CrisolRuntime.Launcher)&&
+        start.ArgumentList[^1]==At(CrisolRuntime.Bootstrap)&&start.ArgumentList.Contains("Bypass"));
+    Assert(CrisolRuntime.SteamLaunchOptions(root).EndsWith("-File \""+At(CrisolRuntime.Launcher)+"\" %command%"));
+    // The mod writes these itself; repair and uninstall must leave them alone.
+    var profile=At(CrisolRuntime.Support+"InputProfile.ini");
+    File.WriteAllText(profile,"[Input]\nLeftHanded=1\n");
+    File.Delete(At(CrisolRuntime.Proxy));
+    Assert(f.Installer.Verify(root).Count==1);
+    await f.Installer.RepairAsync(plan,archives,null,default);
+    Assert(f.Installer.Verify(root).Count==0);
+    f.Installer.Uninstall(root,default);
+    Assert(paths.All(p=>!File.Exists(At(p)))&&File.Exists(exe)&&File.ReadAllText(profile).Contains("LeftHanded=1"));
 });
 await Test("Trepang2 x64 adapter, catalog channel 3, DX12/DX11 launch, export and uninstall",async()=>
 {
@@ -1435,7 +1501,7 @@ sealed class FakeHttp(byte[] bytes) : HttpMessageHandler
         LastRange=request.Headers.Range?.Ranges.Single().From;var offset=(int)(LastRange??0);var response=new HttpResponseMessage(offset>0?HttpStatusCode.PartialContent:HttpStatusCode.OK){Content=new ByteArrayContent(bytes[offset..])};if(offset>0)response.Content.Headers.ContentRange=new(offset,bytes.Length-1,bytes.Length);return Task.FromResult(response);
     }
 }
-sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3, byte[]? c5=null) : HttpMessageHandler
+sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3, byte[]? c5=null, byte[]? c6=null) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -1454,11 +1520,13 @@ sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3, byte[]? c5=null
                     new { name = "catalog-c3.signed.json", browser_download_url = repo + "catalog-c3.signed.json" },
                     new { name = "catalog-c4.signed.json", browser_download_url = repo + "catalog-c4.signed.json" },
                     new { name = c5 is null ? "other.json" : "catalog-c5.signed.json", browser_download_url = repo + "catalog-c5.signed.json" },
+                    new { name = c6 is null ? "other6.json" : "catalog-c6.signed.json", browser_download_url = repo + "catalog-c6.signed.json" },
                 }
             });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(meta, Encoding.UTF8, "application/json") });
         }
-        var payload = url.EndsWith("/catalog-c5.signed.json", StringComparison.Ordinal) ? c5!
+        var payload = url.EndsWith("/catalog-c6.signed.json", StringComparison.Ordinal) ? c6!
+            : url.EndsWith("/catalog-c5.signed.json", StringComparison.Ordinal) ? c5!
             : url.EndsWith("/catalog-c3.signed.json", StringComparison.Ordinal) || url.EndsWith("/catalog-c4.signed.json", StringComparison.Ordinal) ? c3
             : url.EndsWith("/catalog-c2.signed.json", StringComparison.Ordinal) ? c2 : c1;
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(payload) });

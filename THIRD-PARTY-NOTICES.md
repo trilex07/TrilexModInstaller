@@ -67,3 +67,7 @@ Installer 1.1.6 lets the Borderlands 3 VR module place NVIDIA DLSS (`nvngx_dlss.
 ## Martha Is Dead VR
 
 The Steam preview includes the MarthaVR x64 proxy (MIT), MinHook and the Khronos OpenXR loader (Apache 2.0) under the private filename mvr_openxr_loader.dll. The module installs their notices in MID/Binaries/Win64/MarthaVR. DLAA uses the NVIDIA plugin already supplied with the game. The module contains no game files or NVIDIA runtime binaries.
+
+## Crisol VR
+
+The Steam preview includes the CrisolVR x64 proxy with its launcher programs, the Khronos OpenXR loader (Apache 2.0), code written against the OpenVR header (BSD-3-Clause) and an upscaler that follows AMD FidelityFX Super Resolution 1 (MIT). The module installs their notices in CrisolVR. It contains no game files and no NVIDIA runtime binaries.

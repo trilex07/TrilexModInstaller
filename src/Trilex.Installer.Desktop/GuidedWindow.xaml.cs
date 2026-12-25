@@ -97,11 +97,16 @@ public partial class GuidedWindow : Window
         if(page==Page.Install)
         {
             var martha=vm.GameId==MarthaRuntime.GameId;
-            CustomCard.Visibility=Show(!martha);
-            MarthaLaunch.Visibility=Show(martha);
-            MarthaArguments.Text=MarthaRuntime.LaunchOptions;
+            var crisol=vm.GameId==CrisolRuntime.GameId;
+            CustomCard.Visibility=Show(!martha&&!crisol);
+            MarthaLaunch.Visibility=Show(martha||crisol);
+            LaunchHint.Text=crisol
+                ? "Start Steam, connect your headset, then use Run the game. A normal start from Steam stays flat unless you set these launch options. They show your folder once the game is found."
+                : "Connect your headset. For Quest 3 at 72 Hz, disable Synchronous Spacewarp in Virtual Desktop.";
+            MarthaArguments.Text=crisol?CrisolRuntime.SteamLaunchOptions(vm.GameRoot.Length>0?vm.GameRoot:@"C:\Crisol Theater of Idols"):MarthaRuntime.LaunchOptions;
             QuickDescription.Text=martha
                 ? "Install Martha Is Dead VR for Steam with OpenXR stereo, motion controls and a 25% central DLAA region. Hold both sticks to recenter."
+                : crisol ? "Install Crisol VR for Steam with OpenXR stereo, tracked hands, motion controls and the in-game VR Settings. Hold both sticks to recenter."
                 : "Install Basic VR with the original textures and audio.";
         }
         if(page==Page.Custom)
@@ -125,6 +130,7 @@ public partial class GuidedWindow : Window
         ShowInstallOptions();
         await vm.Run(vm.Detect);
         vm.SelectPackage(false);
+        if(vm.GameId==CrisolRuntime.GameId)ShowInstallOptions(); // The launch options name the detected folder.
     }
     private void ZipMethod_Click(object sender,RoutedEventArgs e)=>Navigate(Page.Zip);
     private void Custom_Click(object sender,RoutedEventArgs e)=>Navigate(Page.Custom);

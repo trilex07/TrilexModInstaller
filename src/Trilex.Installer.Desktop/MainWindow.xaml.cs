@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     private async void Rapture_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect("rapture");
     private async void PreSequel_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect(PreSequelRuntime.GameId);
     private async void Martha_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect(MarthaRuntime.GameId);
+    private async void Crisol_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect(CrisolRuntime.GameId);
     private async void Trepang2_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect(Trepang2Runtime.GameId);
     private async void Darkness_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect("darkness2");
     private async void FullPreset_Click(object sender,RoutedEventArgs e)=>await vm.Run(ct=>{vm.SelectAcceptedPreset();return Task.CompletedTask;});

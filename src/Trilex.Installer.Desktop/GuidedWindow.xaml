@@ -31,7 +31,7 @@
     <Border x:Name="MarthaLaunch" Style="{StaticResource Card}" Visibility="Collapsed">
      <StackPanel>
       <TextBlock Text="Play in VR" Style="{StaticResource Subtitle}"/>
-      <TextBlock Text="Connect your headset. For Quest 3 at 72 Hz, disable Synchronous Spacewarp in Virtual Desktop." TextWrapping="Wrap" Margin="0,0,0,12"/>
+      <TextBlock x:Name="LaunchHint" Text="Connect your headset. For Quest 3 at 72 Hz, disable Synchronous Spacewarp in Virtual Desktop." TextWrapping="Wrap" Margin="0,0,0,12"/>
       <TextBlock Text="Steam launch options" FontWeight="SemiBold"/>
       <TextBox x:Name="MarthaArguments" IsReadOnly="True" TextWrapping="Wrap" Background="#F0F5F1" Foreground="#19261F" FontFamily="Consolas" FontSize="15" Padding="8,6" BorderThickness="0" Margin="0,6,0,16"/>
       <Button Content="Run the game" IsEnabled="{Binding CanLaunch}" Click="MarthaLaunch_Click"/>

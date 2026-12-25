@@ -14,7 +14,7 @@ public static class InstallerUpdate
     public const long MaximumPackageBytes = 1L << 30;
     private const string Repository = "trilex07/TrilexModInstaller";
     // Files that travel beside the EXE in the release ZIP; replaced only where the user already has them.
-    private static readonly string[] Sidecars = ["catalog.signed.json", "packages/vr-core.zip", "packages/martha/vr-core.zip", "SHA256SUMS.txt", "LICENSE", "THIRD-PARTY-NOTICES.md"];
+    private static readonly string[] Sidecars = ["catalog.signed.json", "packages/vr-core.zip", "packages/martha/vr-core.zip", "packages/crisol/vr-core.zip", "SHA256SUMS.txt", "LICENSE", "THIRD-PARTY-NOTICES.md"];
 
     public static InstallerUpdateManifest Verify(byte[] envelopeBytes, string pinnedPublicKey, Version current, Version released)
     {

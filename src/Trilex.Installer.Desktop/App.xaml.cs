@@ -37,10 +37,10 @@ public partial class App : Application
             catch(Exception ex){File.WriteAllText(outputFolder+".failure.txt",ex.ToString());Shutdown(1);}
             return;
         }
-        if(e.Args is ["--guided-smoke" or "--martha-smoke",var guidedOutput])
+        if(e.Args is ["--guided-smoke" or "--martha-smoke" or "--crisol-smoke",var guidedOutput])
         {
             ShutdownMode=ShutdownMode.OnExplicitShutdown;
-            try{await GuidedSmoke.Run(guidedOutput,e.Args[0]=="--martha-smoke");Shutdown(0);}
+            try{await GuidedSmoke.Run(guidedOutput,e.Args[0]=="--martha-smoke",e.Args[0]=="--crisol-smoke");Shutdown(0);}
             catch(Exception ex){File.WriteAllText(guidedOutput+".failure.txt",ex.ToString());Shutdown(1);}
             return;
         }

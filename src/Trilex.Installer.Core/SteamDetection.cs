@@ -119,6 +119,21 @@ public sealed class MarthaGameAdapter : SteamGameAdapter
     }
 }
 
+// Crisol: Theater of Idols (Steam 1790930, UE 5.5 x64). CrisolVR is a VERSION proxy with its own launcher.
+public sealed class CrisolGameAdapter : SteamGameAdapter
+{
+    public override string Id => CrisolRuntime.GameId;
+    protected override string DataDirectory => "CRToiPrototype/Content";
+
+    public override GameLocation Validate(string root,GameManifest manifest)
+    {
+        var result=base.Validate(root,manifest);
+        if(result.ExeHash!=null && !File.Exists(Path.Combine(result.Root,CrisolRuntime.Bootstrap)))
+            return result with{Compatible=false,ExeHash=null,Detail="CrisolTheaterOfIdols.exe is missing. Verify the game files in Steam."};
+        return result;
+    }
+}
+
 // Trepang2 (Steam 1164940, UE4.27 x64). Trepang2VR is an xinput1_3 proxy in CPPFPS/Binaries/Win64.
 public sealed class Trepang2GameAdapter : SteamGameAdapter
 {

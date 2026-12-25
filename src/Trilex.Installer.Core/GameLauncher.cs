@@ -20,6 +20,7 @@ public static class GameLauncher
         if(!Paths.Same(Paths.Hash(exe),location.ExeHash))throw new IOException("Executable changed after review");
         // Steam-owned copies must enter through Steam so its launcher/DRM context
         // is initialized. Never infer ownership from an EXE hash or Source label.
+        if(game.Id==CrisolRuntime.GameId)return CrisolRuntime.StartInfo(location.Root);
         var arguments=GraphicsArguments(game,exe);
         if(IsSteamInstallation(game,location.Root))
             return new(game.Id is ("wonderlands" or Trepang2Runtime.GameId or MarthaRuntime.GameId)?"steam://run/"+game.SteamAppId+"//"+Uri.EscapeDataString(arguments)+"/":"steam://rungameid/"+game.SteamAppId){UseShellExecute=true};

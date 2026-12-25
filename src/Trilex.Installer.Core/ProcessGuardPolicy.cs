@@ -34,6 +34,13 @@ public static class ProcessGuardPolicy
             if(!IsMartha(name) && !IsMartha(path))return null;
             return $"Installation blocked by Martha Is Dead (PID {pid}). Close the game normally.";
         }
+        if(File.Exists(Path.Combine(root,CrisolRuntime.Executable)))
+        {
+            static bool IsCrisol(string? file) => Path.GetFileNameWithoutExtension(file) is { } stem &&
+                (Paths.Same(stem,"CrisolTheaterOfIdols") || Paths.Same(stem,"CRToiPrototype-Win64-Shipping"));
+            if(!IsCrisol(name) && !IsCrisol(path))return null;
+            return $"Installation blocked by Crisol: Theater of Idols (PID {pid}). Close the game normally.";
+        }
         if(File.Exists(Path.Combine(root,Trepang2Runtime.Executable)))
         {
             if(!Paths.Same(name,"CPPFPS-Win64-Shipping")&&!Paths.Same(name,"CPPFPS-Win64-Shipping.exe")&&!Paths.Same(Path.GetFileName(path),"CPPFPS-Win64-Shipping.exe"))return null;

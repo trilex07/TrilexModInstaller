@@ -57,6 +57,20 @@ await Test("valid signature and independent language selections",()=>Sync(()=>
 }));
 await Test("tampered catalog signature fails",async()=>{using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);using var other=ECDsa.Create(ECCurve.NamedCurves.nistP256);using var http=new HttpClient();await Reject(()=>Sync(()=>new CatalogService(http,key.ExportSubjectPublicKeyInfoPem()).Verify(Envelope(new(1,"bad",DateTimeOffset.UtcNow.AddHours(1),[]),other))));});
 await Test("expired signed catalog fails",async()=>{using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);using var http=new HttpClient();await Reject(()=>Sync(()=>new CatalogService(http,key.ExportSubjectPublicKeyInfoPem()).Verify(Envelope(new(1,"expired",DateTimeOffset.UtcNow.AddSeconds(-1),[]),key))));});
+await Test("TactSuit is a pinned game-specific pair",async()=>{
+    var fixture=Fixture();
+    var core=Package(fixture);
+    var dll=new PackageFile("Binaries/TrilexVest/bhaptics_library.dll","vest.dll","AC556983BF429F7D23B9416111D73070BCCE9806FB3730A5AF1CC2E9A6F49B41","copy","licensed");
+    var notice=new PackageFile("Binaries/TrilexVest/THIRD_PARTY_NOTICES.txt","notice.txt","709A83E9D0CD696EB9030D164EB0BFB0E75E34DB7C3B569DFC8C75AEF578B0D2","copy","licensed");
+    void Check(params PackageFile[] pair)=>PlanBuilder.ValidateManifest(fixture.Game(core with { Files=[..core.Files,..pair] }));
+    Check();
+    Check(dll,notice);
+    await Reject(()=>Sync(()=>Check(dll)));
+    await Reject(()=>Sync(()=>Check(dll with {Sha256=new string('A',64)},notice)));
+    await Reject(()=>Sync(()=>Check(dll with {Path="Bin64/TrilexVest/bhaptics_library.dll"},notice)));
+    await Reject(()=>Sync(()=>Check(dll with {BeforeSha256=dll.Sha256},notice)));
+    await Reject(()=>Sync(()=>Paths.AllowedTarget("TrilexVest/unrelated.dll")));
+});
 await Test("pinned repository and immutable release paths",async()=>
 {
     CatalogService.ValidateReleaseUrl(new("https://github.com/trilex07/TrilexModInstaller/releases/download/v1/a.zip"),"trilex07/TrilexModInstaller");

@@ -49,7 +49,7 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         // channel 6 adds Crisol and its launcher in 1.1.18.
         // Download these small signed envelopes in parallel.
         var wanted=new List<JsonElement>{canonical};
-        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json", "catalog-c4.signed.json", "catalog-c5.signed.json", "catalog-c6.signed.json" })
+        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json", "catalog-c4.signed.json", "catalog-c5.signed.json", "catalog-c6.signed.json", "catalog-c8.signed.json" })
         {
             var channel = assets.EnumerateArray().Where(x => x.GetProperty("name").GetString() == channelName).ToList();
             if (channel.Count == 1) wanted.Add(channel[0]);
@@ -130,12 +130,14 @@ public static class PlanBuilder
             throw new InvalidDataException("Invalid Trepang2 manifest");
         foreach(var m in game.Modules)
         {
+            VestRuntime.Validate(game.Id,m);
             if(m.DownloadBytes<0 || m.DownloadBytes >= 2L*1024*1024*1024 || m.ExpandedBytes<0 || m.ExpandedBytes>16L*1024*1024*1024)throw new InvalidDataException("Invalid package size");
             foreach(var f in m.Files)
             {
                 Paths.Safe(Path.GetTempPath(),f.Path);Paths.AllowedTarget(f.Path);
                 LocalSources.Validate(f,Path.GetTempPath());
                 var target=f.Path.Replace('\\','/');
+                if(VestRuntime.Target(target))continue;
                 var darknessTarget=Paths.Same(target,"d3d9.dll")||Paths.Same(target,"Darkness2VR.ini") || Paths.Same(target,"openxr_loader.dll")||Paths.Same(target,"Darkness2VR-diagnostic.ini")||Paths.DarknessAssetTarget(target)||Paths.DarknessTextTarget(target)||DarknessTextureInstall.IsTarget(target);
                 darknessTarget|=DarknessHandsInstall.IsTarget(target);
                 if(DarknessHandsInstall.IsTarget(target)&&(m.Id!="hands-only"||f.Kind!="recipe"||f.Ownership!="local-transform"))throw new InvalidDataException("Darkness II hands require a local reconstruction");

@@ -74,6 +74,12 @@ def package(game, old):
         for n in src.namelist():
             data=src.read(n)
             assert sha(data)==refs[n]['sha256'].upper()
+            if game=='crisol' and n.endswith('/install-manifest.json'):
+                config=json.loads(data)
+                config['version']=version
+                config['proxy']['sha256']=sha(dll).lower()
+                data=(json.dumps(config,indent=2)+'\n').encode()
+                refs[n]['sha256']=sha(data)
             if n==entry:
                 machine=lambda b:b[int.from_bytes(b[60:64],'little')+4:int.from_bytes(b[60:64],'little')+6]
                 assert dll[:2]==b'MZ' and machine(dll)==machine(data)
@@ -89,6 +95,7 @@ def package(game, old):
             extra=copy.deepcopy(refs[entry])
             for k in ('entry','path'):
                 extra[k]=extra[k][:-len(proxy)]+'TrilexVest/'+leaf
+            extra.pop('beforeSha256',None)
             extra.update(ownership='licensed',sha256=sha(payload))
             assert extra['entry'] not in refs
             m['files'].append(extra)
@@ -97,7 +104,9 @@ def package(game, old):
         assert len(z.namelist())==len(refs)+2
         for f in m['files']:
             if f['kind']=='copy':assert sha(z.read(f['entry']))==f['sha256'].upper()
-        assert {k for k in src.namelist() if z.read(k)!=src.read(k)}=={entry}
+        changed={entry}
+        if game=='crisol':changed.add('runtime/CrisolVR/install-manifest.json')
+        assert {k for k in src.namelist() if z.read(k)!=src.read(k)}==changed
         expanded=sum(i.file_size for i in z.infolist())
     m.update(version=version,downloadBytes=dest.stat().st_size,expandedBytes=expanded,
              archiveSha256=sha(dest.read_bytes()),

@@ -11,6 +11,10 @@ public sealed class Localization : INotifyPropertyChanged
     {
         ["FinishedCrisol"]=("Start Steam and connect your headset, then use Run the game. The game starts only in VR this way; a normal start from Steam stays flat.",
             "Włącz Steam i podłącz gogle, a potem wybierz Uruchom grę. Tylko taki start włącza VR; zwykłe uruchomienie ze Steam daje płaski obraz."),
+        ["FinishedKf3"]=("Start Steam and connect your headset (Quest 3: Virtual Desktop or SteamVR, PS VR2: SteamVR), then use Run the game. It finds the headset by itself and starts offline solo. To play online, start the game from Steam as usual.",
+            "Włącz Steam i podłącz gogle (Quest 3: Virtual Desktop albo SteamVR, PS VR2: SteamVR), a potem wybierz Uruchom grę. Gogle zostaną wykryte same, a gra włączy się w trybie offline solo. Do gry online uruchamiaj grę normalnie ze Steam."),
+        ["RiskKf3"]=("Offline solo only: the mod runs without the game's anti-cheat and switches itself off when the game connects to a server. The game's license does not allow mods, so you use it at your own risk.",
+            "Tylko offline solo: mod działa bez zabezpieczenia anti-cheat gry i wyłącza się, gdy gra łączy się z serwerem. Licencja gry nie pozwala na mody, więc używasz go na własne ryzyko."),
         ["FinishedMartha"]=($"Connect your headset and use Run the game. To start from Steam, set these launch options\n{Core.MarthaRuntime.LaunchOptions}\n\nFor Quest 3 at 72 Hz, set Synchronous Spacewarp to Disabled in Virtual Desktop.",
             $"Podłącz gogle i wybierz Uruchom grę. Jeśli grasz bezpośrednio ze Steam, ustaw opcje uruchamiania\n{Core.MarthaRuntime.LaunchOptions}\n\nNa Quest 3 przy 72 Hz ustaw Synchronous Spacewarp na Disabled w Virtual Desktop."),
         ["EpicVersion"]=("Epic Games version", "Wersja Epic Games"),

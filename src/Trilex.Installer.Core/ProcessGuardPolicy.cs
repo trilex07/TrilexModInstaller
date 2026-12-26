@@ -41,6 +41,12 @@ public static class ProcessGuardPolicy
             if(!IsCrisol(name) && !IsCrisol(path))return null;
             return $"Installation blocked by Crisol: Theater of Idols (PID {pid}). Close the game normally.";
         }
+        if(File.Exists(Path.Combine(root,Kf3Runtime.Executable)))
+        {
+            static bool IsKf3(string? file) => Path.GetFileNameWithoutExtension(file) is { } stem && Paths.Same(stem,Kf3Runtime.ProcessName);
+            if(!IsKf3(name) && !IsKf3(path))return null;
+            return $"Installation blocked by Killing Floor 3 (PID {pid}). Close the game normally.";
+        }
         if(File.Exists(Path.Combine(root,Trepang2Runtime.Executable)))
         {
             if(!Paths.Same(name,"CPPFPS-Win64-Shipping")&&!Paths.Same(name,"CPPFPS-Win64-Shipping.exe")&&!Paths.Same(Path.GetFileName(path),"CPPFPS-Win64-Shipping.exe"))return null;

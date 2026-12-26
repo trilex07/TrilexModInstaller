@@ -1,6 +1,6 @@
 """Assemble the installer ZIP and its unsigned update manifest. This script never signs or publishes.
 
-LIVE holds the assets of the current public release. The signed channel 6 catalog and the Crisol package are read from LIVE as well.
+LIVE holds the assets of the current public release. The signed channel 7 catalog and the packages in the ZIP are read from LIVE as well.
 Usage: assemble-installer.py LIVE TrilexModInstaller.exe FRESH_OUTPUT
 """
 from pathlib import Path
@@ -19,11 +19,11 @@ sha = lambda data: hashlib.sha256(data).hexdigest()
 
 def build(live, exe, out):
     repo = Path(__file__).resolve().parents[1]
-    envelope = (live / "catalog-c6.signed.json").read_bytes()
+    envelope = (live / "catalog-c7.signed.json").read_bytes()
     if json.loads(envelope) != json.loads((repo / "catalog/bootstrap.json").read_bytes()):
-        raise ValueError("The embedded catalog is not the live channel 6 catalog")
+        raise ValueError("The embedded catalog is not the live channel 7 catalog")
     catalog = json.loads(base64.b64decode(json.loads(envelope)["payload"], validate=True))
-    core = {g["id"]: next(m for m in g["modules"] if m["id"] == "vr-core") for g in catalog["games"] if g["id"] in ("singularity", "martha", "crisol")}
+    core = {g["id"]: next(m for m in g["modules"] if m["id"] == "vr-core") for g in catalog["games"] if g["id"] in ("singularity", "martha", "crisol", "killingfloor3")}
     packages = {game: (live / module["downloadUrl"].rsplit("/", 1)[1]).read_bytes() for game, module in core.items()}
     for game, data in packages.items():
         if sha(data).upper() != core[game]["archiveSha256"].upper() or len(data) != core[game]["downloadBytes"]:
@@ -36,6 +36,7 @@ def build(live, exe, out):
         "packages/vr-core.zip": packages["singularity"],
         "packages/martha/vr-core.zip": packages["martha"],
         "packages/crisol/vr-core.zip": packages["crisol"],
+        "packages/killingfloor3/vr-core.zip": packages["killingfloor3"],
     }
     files["SHA256SUMS.txt"] = "".join(f"{sha(data)}  {name}\n" for name, data in files.items()).encode()
     out.mkdir(parents=True)

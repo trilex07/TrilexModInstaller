@@ -71,3 +71,7 @@ The Steam preview includes the MarthaVR x64 proxy (MIT), MinHook and the Khronos
 ## Crisol VR
 
 The Steam preview includes the CrisolVR x64 proxy with its launcher programs, the Khronos OpenXR loader (Apache 2.0), code written against the OpenVR header (BSD-3-Clause) and an upscaler that follows AMD FidelityFX Super Resolution 1 (MIT). The module installs their notices in CrisolVR. It contains no game files and no NVIDIA runtime binaries.
+
+## Killing Floor 3 VR
+
+The Steam preview includes the KF3VR x64 mod with its launcher and headset check, the Khronos OpenXR loader (Apache 2.0) and an upscaler that follows AMD FidelityFX Super Resolution 1 (MIT). The module installs their notices in KF3VR. It contains no game files, no anti-cheat files and no NVIDIA runtime binaries.

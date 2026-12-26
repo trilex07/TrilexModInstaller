@@ -242,6 +242,7 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
     public List<string> Uninstall(string root,CancellationToken ct)
     {
         var state=StateDirectory(root);using var gate=Lock(state);RecoverLocked(root,state);var previous=Receipt(root)??throw new InvalidOperationException("No managed installation");
+        if(previous.GameId==Kf3Runtime.GameId)Kf3Runtime.ClearSession(root);
         var id=Guid.NewGuid().ToString("N");var txn=Paths.Safe(state,"transactions/"+id);
         var kept=previous.Files.Where(f=>LeaveInPlace(root,f)).Select(f=>f.Path).ToList();
         var edits=previous.Files.Where(f=>!kept.Contains(f.Path)).Select(f=>(f.Path,RestoreSource(root,state,f,txn))).ToList();Apply(root,state,edits,previous,null,id,null,ct,null);

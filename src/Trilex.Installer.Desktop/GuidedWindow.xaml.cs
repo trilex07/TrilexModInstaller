@@ -98,14 +98,19 @@ public partial class GuidedWindow : Window
         {
             var martha=vm.GameId==MarthaRuntime.GameId;
             var crisol=vm.GameId==CrisolRuntime.GameId;
-            CustomCard.Visibility=Show(!martha&&!crisol);
-            MarthaLaunch.Visibility=Show(martha||crisol);
-            LaunchHint.Text=crisol
+            var kf3=vm.GameId==Kf3Runtime.GameId;
+            CustomCard.Visibility=Show(!martha&&!crisol&&!kf3);
+            MarthaLaunch.Visibility=Show(martha||crisol||kf3);
+            SteamOptions.Visibility=Show(!kf3);
+            LaunchHint.Text=kf3
+                ? "Start Steam and connect your headset: Quest 3 through Virtual Desktop or SteamVR, PS VR2 through SteamVR. Then use Run the game. It finds the headset by itself and starts offline solo, without the anti-cheat. To play online, start the game from Steam as usual."
+                : crisol
                 ? "Start Steam, connect your headset, then use Run the game. A normal start from Steam stays flat unless you set these launch options. They show your folder once the game is found."
                 : "Connect your headset. For Quest 3 at 72 Hz, disable Synchronous Spacewarp in Virtual Desktop.";
             MarthaArguments.Text=crisol?CrisolRuntime.SteamLaunchOptions(vm.GameRoot.Length>0?vm.GameRoot:@"C:\Crisol Theater of Idols"):MarthaRuntime.LaunchOptions;
             QuickDescription.Text=martha
                 ? "Install Martha Is Dead VR for Steam with OpenXR stereo, motion controls and a 25% central DLAA region. Hold both sticks to recenter."
+                : kf3 ? "Install Killing Floor 3 VR for Steam with OpenXR stereo, tracked hands, motion controls and manual reloading. Offline solo only. The game's license does not allow mods, so you use it at your own risk."
                 : crisol ? "Install Crisol VR for Steam with OpenXR stereo, tracked hands, motion controls and the in-game VR Settings. Hold both sticks to recenter."
                 : "Install Basic VR with the original textures and audio.";
         }

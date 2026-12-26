@@ -134,6 +134,13 @@ public sealed class CrisolGameAdapter : SteamGameAdapter
     }
 }
 
+// Killing Floor 3 (Steam 1430190, UE 5.4 x64). Its launcher runs the game from a folder of links, without the anti-cheat.
+public sealed class Kf3GameAdapter : SteamGameAdapter
+{
+    public override string Id => Kf3Runtime.GameId;
+    protected override string DataDirectory => "Nightfall/Content";
+}
+
 // Trepang2 (Steam 1164940, UE4.27 x64). Trepang2VR is an xinput1_3 proxy in CPPFPS/Binaries/Win64.
 public sealed class Trepang2GameAdapter : SteamGameAdapter
 {

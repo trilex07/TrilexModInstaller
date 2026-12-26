@@ -8,7 +8,7 @@ namespace Trilex.Installer.Desktop;
 
 internal static class GuidedSmoke
 {
-    internal static async Task Run(string directory,bool marthaOnly=false,bool crisolOnly=false)
+    internal static async Task Run(string directory,bool marthaOnly=false,bool crisolOnly=false,bool kf3Only=false)
     {
         if (Directory.Exists(directory)) throw new IOException("Choose a new smoke output folder.");
         Directory.CreateDirectory(directory);
@@ -48,6 +48,24 @@ internal static class GuidedSmoke
                 Render("04-crisol-install");
                 model.Offline=true;
                 await model.SaveManualZip(Path.Combine(directory,"CrisolVR-Basic.zip"),false,default);
+                return;
+            }
+            if(kf3Only)
+            {
+                var tile=games.Single(b=>((StackPanel)b.Content).Children.OfType<TextBlock>().Single().Text=="Killing Floor 3 VR");
+                window.PageScroll.ScrollToEnd();
+                Render("02-kf3-tile");
+                Click(tile);
+                if(model.GameId!=Core.Kf3Runtime.GameId || model.HasFullPackage)
+                    throw new InvalidDataException("Killing Floor 3 tile or package mismatch");
+                Render("03-kf3-method");
+                window.ShowInstallOptions();
+                if(window.MarthaLaunch.Visibility!=Visibility.Visible || window.CustomCard.Visibility!=Visibility.Collapsed ||
+                    window.SteamOptions.Visibility!=Visibility.Collapsed || !window.LaunchHint.Text.Contains("offline solo"))
+                    throw new InvalidDataException("Incorrect Killing Floor 3 launch instructions");
+                Render("04-kf3-install");
+                model.Offline=true;
+                await model.SaveManualZip(Path.Combine(directory,"KF3VR-Basic.zip"),false,default);
                 return;
             }
             if(marthaOnly)

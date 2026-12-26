@@ -16,7 +16,7 @@ public static class ExecutableCompatibility
             (PreSequelRuntime.GameId,"PreSequelGameAdapter")=>new PreSequelGameAdapter(),
             (MarthaRuntime.GameId,nameof(MarthaGameAdapter))=>new MarthaGameAdapter(),
             (Trepang2Runtime.GameId,"Trepang2GameAdapter")=>new Trepang2GameAdapter(),
-            _=>null // Crisol is absent on purpose: its hooks need the exact game build.
+            _=>null // Crisol and Killing Floor 3 are absent on purpose: their hooks need the exact game build.
         };
         if(adapter is null||location.Compatible||!PlanBuilder.ValidHash(location.ExeHash))return false;
         try

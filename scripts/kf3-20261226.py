@@ -1,0 +1,110 @@
+"""Add Killing Floor 3 VR to the installer: its package and the unsigned channel 7 catalog.
+
+pack:    MOD is the KF3VR repository with build/stable (the accepted build and its BUILD.json) and the headset probe.
+         The launcher, the readme and the notices come from src/KF3VR here.
+catalog: channel 7 = the signed channel 6 catalog plus Killing Floor 3. Channels 1 to 6 stay unchanged for older installers.
+Sign the catalog separately with Installer.Tools. Run from the repository root.
+"""
+import argparse
+import base64
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import zipfile
+
+VERSION = "0.3.0-20261226"
+TAG = "installer-1.1.19"
+ARCHIVE = "killingfloor3-vr-core-20261226.zip"
+GAME = "223a7b63b3f25333a8e6e010ec94d14ae85d4b710c29f557e8afcf579b9ad62a"
+HERE = ("Launch-KF3VR.ps1", "Play-KF3VR.cmd", "README-KF3VR.txt", "LICENSE-OpenXR.txt", "LICENSE-AMD-FidelityFX.txt")
+CONFIG = ("kf3vr_settings.ini", "kf3vr_buttons.ini")
+LICENSED = ("LICENSE", "openxr_loader")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest().upper()
+
+
+def save(path, data):
+    with path.open("x", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+def player_files(mod):
+    """name -> bytes, with the mod exactly as its BUILD.json describes it."""
+    build = json.loads((mod / "build/stable/BUILD.json").read_bytes())
+    stable = {name: (mod / "build/stable" / name).read_bytes() for name in ("version.dll", "openxr_loader.dll")}
+    if any(digest(data).lower() != build["sha256"][name].lower() for name, data in stable.items()):
+        raise ValueError("build/stable does not match its BUILD.json")
+    files = {name: Path("src/KF3VR", name).read_bytes() for name in HERE}
+    # Under a name that nothing loads by itself. The launcher gives it back its own in the folder the game runs from.
+    files["kf3vr.dll"] = stable["version.dll"]
+    files["openxr_loader.dll"] = stable["openxr_loader.dll"]
+    files["kf3vr_headset_probe.exe"] = (mod / "build/headset/Release/kf3vr_headset_probe.exe").read_bytes()
+    for name in CONFIG:
+        files[name] = subprocess.run(["git", "-C", mod, "show", f"{build['commit']}:config/{name}"], check=True, capture_output=True).stdout
+    for name in files:
+        if name.endswith((".txt", ".cmd", ".ini", ".ps1")):
+            files[name] = files[name].replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    if GAME.upper() not in files["Launch-KF3VR.ps1"].decode("ascii"):
+        raise ValueError("The launcher checks for another game build")
+    print("mod", build["commit"], build["made"])
+    return files
+
+
+def pack(args):
+    out = args.output / "killingfloor3"
+    out.mkdir(parents=True)
+    files = []
+    for name, data in sorted(player_files(args.mod).items()):
+        target = "KF3VR/" + name
+        entry = "runtime/" + target
+        stage = out / "stage" / entry
+        stage.parent.mkdir(parents=True, exist_ok=True)
+        stage.write_bytes(data)
+        files.append(dict(path=target, entry=entry, sha256=digest(data), kind="copy",
+                          ownership="licensed" if name.startswith(LICENSED) else "mod-authored"))
+    module = dict(
+        id="vr-core",
+        labels=dict(en="Offline solo in VR: OpenXR stereo, tracked hands, manual reload and VR settings",
+                    pl="Offline solo w VR: stereo OpenXR, śledzenie dłoni, ręczne przeładowanie i ustawienia VR"),
+        version=VERSION, state="stable", required=True, dependencies=[], downloadBytes=0,
+        downloadUrl=f"https://github.com/trilex07/TrilexModInstaller/releases/download/{TAG}/{ARCHIVE}",
+        archiveSha256="", expandedBytes=0, rightsVerified=True,
+        rightsEvidence="KF3VR by Trilex, Khronos OpenXR loader (Apache 2.0) and AMD FSR 1 (MIT) notices. "
+                       "No game files, NVIDIA binaries, user data or third-party game assets.",
+        files=files)
+    save(out / "module.json", module)
+    subprocess.run([args.tools, "pack", out / "module.json", out / "stage", args.output / ARCHIVE], check=True, stdout=subprocess.DEVNULL)
+    Path(str(args.output / ARCHIVE) + ".module.json").rename(out / "packed.json")
+    packed = json.loads((out / "packed.json").read_bytes())
+    data = (args.output / ARCHIVE).read_bytes()
+    with zipfile.ZipFile(args.output / ARCHIVE) as z:
+        if packed["archiveSha256"].upper() != digest(data) or any(digest(z.read(f["entry"])) != f["sha256"] for f in files):
+            raise ValueError("Unexpected package")
+    print(ARCHIVE, len(data), digest(data), len(files), "files")
+
+
+def catalog(args):
+    subprocess.run([args.tools, "verify", args.channel6, "catalog/trusted-publisher.pem"], check=True)
+    data = json.loads(base64.b64decode(json.loads(args.channel6.read_bytes())["payload"], validate=True))
+    major, minor, patch = map(int, data["version"].split("."))
+    data["version"] = f"{major}.{minor}.{patch + 1}"
+    module = json.loads((args.output / "killingfloor3/packed.json").read_bytes())
+    data["games"].append(dict(id="killingfloor3", name="Killing Floor 3 VR", state="preview", adapter="Kf3GameAdapter", steamAppId="1430190",
+                              executable="Nightfall/Binaries/Win64/NightfallClient-Win64-Shipping.exe", exeSha256=[GAME.upper()], modules=[module]))
+    save(args.output / "catalog-c7.json", data)
+    print(data["version"], [g["id"] for g in data["games"]])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("pack", "catalog"))
+    parser.add_argument("--tools", required=True, type=Path)
+    parser.add_argument("--mod", type=Path)
+    parser.add_argument("--channel6", type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    arguments = parser.parse_args()
+    (pack if arguments.mode == "pack" else catalog)(arguments)

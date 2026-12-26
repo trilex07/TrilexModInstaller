@@ -46,10 +46,10 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         // Catalog channel 2 (installer 1.1.6+), channel 3 (installer 1.1.8+) and channel 4
         // (installer 1.1.11+): newer catalogs carry targets rejected by older installers; prefer
         // the newest valid channel. Channel 5 adds Martha's private loader in 1.1.15,
-        // channel 6 adds Crisol and its launcher in 1.1.18.
+        // channel 6 adds Crisol and its launcher in 1.1.18, channel 7 Killing Floor 3 in 1.1.19.
         // Download these small signed envelopes in parallel.
         var wanted=new List<JsonElement>{canonical};
-        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json", "catalog-c4.signed.json", "catalog-c5.signed.json", "catalog-c6.signed.json" })
+        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json", "catalog-c4.signed.json", "catalog-c5.signed.json", "catalog-c6.signed.json", "catalog-c7.signed.json" })
         {
             var channel = assets.EnumerateArray().Where(x => x.GetProperty("name").GetString() == channelName).ToList();
             if (channel.Count == 1) wanted.Add(channel[0]);
@@ -123,6 +123,7 @@ public static class PlanBuilder
             throw new InvalidDataException("Invalid Borderlands 3 manifest");
         if(game.Id==MarthaRuntime.GameId) MarthaRuntime.Validate(game);
         if(game.Id==CrisolRuntime.GameId) CrisolRuntime.Validate(game);
+        if(game.Id==Kf3Runtime.GameId) Kf3Runtime.Validate(game);
         if(game.Id==Trepang2Runtime.GameId && game.State is ("stable" or "preview") &&
             (game.Adapter!="Trepang2GameAdapter" || game.SteamAppId!=Trepang2Runtime.SteamAppId ||
              game.Executable!=Trepang2Runtime.Executable || game.ExeSha256.Count==0 ||
@@ -151,6 +152,7 @@ public static class PlanBuilder
                 if((game.Id==PreSequelRuntime.GameId)!=PreSequelRuntime.Target(target))throw new InvalidDataException("Target belongs to another game");
                 if((game.Id==MarthaRuntime.GameId)!=MarthaRuntime.Target(target))throw new InvalidDataException("Target belongs to another game");
                 if((game.Id==CrisolRuntime.GameId)!=CrisolRuntime.Target(target))throw new InvalidDataException("Target belongs to another game");
+                if((game.Id==Kf3Runtime.GameId)!=Kf3Runtime.Target(target))throw new InvalidDataException("Target belongs to another game");
                 if((game.Id==Trepang2Runtime.GameId)!=Trepang2Runtime.Target(target))throw new InvalidDataException("Target belongs to another game");
                 if((game.Id=="darkness2")!=darknessTarget)throw new InvalidDataException("Target belongs to another game");
                 if(game.Id=="darkness2" && Paths.DarknessTextTarget(target) && (m.Id is not ("polish-text" or "darkness-menu") || f.Kind!="recipe"))

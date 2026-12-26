@@ -1395,6 +1395,78 @@ await Test("Crisol VR: channel 6, exact game build, launcher start, player files
     f.Installer.Uninstall(root,default);
     Assert(paths.All(p=>!File.Exists(At(p)))&&File.Exists(exe)&&File.ReadAllText(profile).Contains("LeftHanded=1"));
 });
+await Test("Killing Floor 3 VR: channel 7, exact game build, launcher start, leftover session and isolation",async()=>
+{
+    var f=Fixture();
+    var root=Path.Combine(f.Root,"steamapps","common","Nightfall");
+    string At(string path)=>Paths.Safe(root,path);
+    var exe=At(Kf3Runtime.Executable);
+    Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+    var pe=new byte[512];
+    using(var writer=new BinaryWriter(new MemoryStream(pe)))
+    {
+        writer.Write((ushort)0x5a4d);writer.BaseStream.Position=60;writer.Write(128);
+        writer.BaseStream.Position=128;writer.Write(0x4550);writer.Write((ushort)0x8664);
+        writer.BaseStream.Position=152;writer.Write((ushort)0x20b);
+    }
+    File.WriteAllBytes(exe,pe);
+    File.WriteAllText(Path.Combine(f.Root,"steamapps","appmanifest_1430190.acf"),
+        "\"AppState\" { \"appid\" \"1430190\" \"installdir\" \"Nightfall\" }");
+    var initial=Package(f);
+    var paths=new[]{"Launch-KF3VR.ps1","Play-KF3VR.cmd","kf3vr.dll","openxr_loader.dll","kf3vr_headset_probe.exe","kf3vr_settings.ini",
+        "kf3vr_buttons.ini","README-KF3VR.txt","LICENSE-OpenXR.txt","LICENSE-AMD-FidelityFX.txt"}.Select(name=>Kf3Runtime.Support+name).ToArray();
+    var module=initial with {Files=paths.Select(path=>initial.Files[0] with {Path=path}).ToList()};
+    var game=new GameManifest(Kf3Runtime.GameId,"Killing Floor 3 VR","preview",nameof(Kf3GameAdapter),
+        Kf3Runtime.SteamAppId,Kf3Runtime.Executable,[Paths.Hash(exe)],[module]);
+    var adapter=new Kf3GameAdapter();
+    Assert(adapter.Validate(root,game) is {Compatible:false}); // No game content yet.
+    Directory.CreateDirectory(At("Nightfall/Content"));File.WriteAllText(At("Nightfall/Content/game.pak"),"content");
+    var location=adapter.Detect([f.Root],game).Single();
+    Assert(location.Compatible && Paths.Same(root,location.Root));
+    // Another game build is refused without the "try anyway" question: the hooks fit one build only.
+    var other=game with{ExeSha256=[new string('F',64)]};
+    Assert(!ExecutableCompatibility.CanTry(other,adapter.Validate(root,other)));
+    Assert(ProcessGuardPolicy.Refusal(root,1,2,"NightfallClient-Win64-Shipping",null)!=null);
+    Assert(ProcessGuardPolicy.Refusal(root,1,2,"x",At(Kf3Runtime.Session+"/"+Kf3Runtime.Executable))!=null);
+    Assert(ProcessGuardPolicy.Refusal(root,1,2,"Steam",null)==null);
+    // Nothing may go beside the game's own programs, where the normal online game would load it.
+    foreach(var wrong in new[]{Kf3Runtime.Executable,"Nightfall/Binaries/Win64/version.dll","version.dll","start_protected_game.exe",
+        Kf3Runtime.Support+"other.exe",Kf3Runtime.Session+"/other.dll",CrisolRuntime.Proxy})
+        await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{Modules=[module with{Files=[..module.Files.Skip(1),module.Files[0] with{Path=wrong}]}]})));
+    foreach(var wrong in new[]{Kf3Runtime.Executable,"Nightfall/Binaries/Win64/version.dll","start_protected_game.exe","EasyAntiCheat/Settings.json",Kf3Runtime.Support+"other.exe"})
+        await Reject(()=>Sync(()=>Paths.AllowedTarget(wrong)));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(f.Game(module))));
+    await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(game with{SteamAppId="232090"})));
+    using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    var old=Envelope(new(1,"1.1.202",DateTimeOffset.UtcNow.AddDays(1),[f.Game(initial)]),key);
+    var latest=Envelope(new(1,"1.1.203",DateTimeOffset.UtcNow.AddDays(1),[f.Game(initial),game]),key);
+    using var http=new HttpClient(new ReleaseCatalogHttp(old,old,old,old,old,latest));
+    var service=new CatalogService(http,key.ExportSubjectPublicKeyInfoPem());
+    var fetched=await service.FetchLatestAsync(default);
+    Assert(fetched.Version=="1.1.203"&&service.LastVerifiedEnvelope!.SequenceEqual(latest));
+    var plan=PlanBuilder.Build(fetched.Games.Single(g=>g.Id==game.Id),location,new("en","en","pl",[]));
+    var archives=Archives(f,module);
+    var receipt=await f.Installer.InstallAsync(plan,archives,null,default);
+    var start=GameLauncher.CreateStartInfo(game,location,receipt);
+    // Never steam://, which would start the anti-cheat, and with a window that says what is missing.
+    Assert(start.FileName==CrisolRuntime.PowerShell&&start.ArgumentList[^1]==At(Kf3Runtime.Launcher)&&!start.CreateNoWindow&&!start.ArgumentList.Contains("Hidden"));
+    File.Delete(At(Kf3Runtime.Support+"kf3vr.dll"));
+    Assert(f.Installer.Verify(root).Count==1);
+    await f.Installer.RepairAsync(plan,archives,null,default);
+    Assert(f.Installer.Verify(root).Count==0);
+    // The PC went off while the game ran: links to the game's folders are left behind. Uninstalling removes only the links.
+    var session=Directory.CreateDirectory(Path.Combine(root,"KF3VR","session","Nightfall","Binaries")).FullName;
+    File.WriteAllText(Path.Combine(session,"version.dll"),"copy");
+    foreach(var link in new[]{"/J Content \""+At("Nightfall/Content")+"\"","/H game.exe \""+exe+"\""})
+    {
+        using var make=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe","/d /c mklink "+link){WorkingDirectory=session,CreateNoWindow=true})!;
+        make.WaitForExit();Assert(make.ExitCode==0,"mklink failed");
+    }
+    Assert(File.Exists(Path.Combine(session,"Content","game.pak")));
+    f.Installer.Uninstall(root,default);
+    Assert(paths.All(p=>!File.Exists(At(p)))&&!Directory.Exists(Path.Combine(root,"KF3VR","session")));
+    Assert(File.ReadAllBytes(exe).SequenceEqual(pe)&&File.ReadAllText(At("Nightfall/Content/game.pak"))=="content");
+});
 await Test("Trepang2 x64 adapter, catalog channel 3, DX12/DX11 launch, export and uninstall",async()=>
 {
     var f=Fixture();var bin=Paths.Safe(f.Root,Trepang2Runtime.Proxy);Directory.CreateDirectory(Path.GetDirectoryName(bin)!);Directory.CreateDirectory(Paths.Safe(f.Root,"CPPFPS/Content"));
@@ -1501,7 +1573,7 @@ sealed class FakeHttp(byte[] bytes) : HttpMessageHandler
         LastRange=request.Headers.Range?.Ranges.Single().From;var offset=(int)(LastRange??0);var response=new HttpResponseMessage(offset>0?HttpStatusCode.PartialContent:HttpStatusCode.OK){Content=new ByteArrayContent(bytes[offset..])};if(offset>0)response.Content.Headers.ContentRange=new(offset,bytes.Length-1,bytes.Length);return Task.FromResult(response);
     }
 }
-sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3, byte[]? c5=null, byte[]? c6=null) : HttpMessageHandler
+sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3, byte[]? c5=null, byte[]? c6=null, byte[]? c7=null) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -1521,11 +1593,13 @@ sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3, byte[]? c5=null
                     new { name = "catalog-c4.signed.json", browser_download_url = repo + "catalog-c4.signed.json" },
                     new { name = c5 is null ? "other.json" : "catalog-c5.signed.json", browser_download_url = repo + "catalog-c5.signed.json" },
                     new { name = c6 is null ? "other6.json" : "catalog-c6.signed.json", browser_download_url = repo + "catalog-c6.signed.json" },
+                    new { name = c7 is null ? "other7.json" : "catalog-c7.signed.json", browser_download_url = repo + "catalog-c7.signed.json" },
                 }
             });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(meta, Encoding.UTF8, "application/json") });
         }
-        var payload = url.EndsWith("/catalog-c6.signed.json", StringComparison.Ordinal) ? c6!
+        var payload = url.EndsWith("/catalog-c7.signed.json", StringComparison.Ordinal) ? c7!
+            : url.EndsWith("/catalog-c6.signed.json", StringComparison.Ordinal) ? c6!
             : url.EndsWith("/catalog-c5.signed.json", StringComparison.Ordinal) ? c5!
             : url.EndsWith("/catalog-c3.signed.json", StringComparison.Ordinal) || url.EndsWith("/catalog-c4.signed.json", StringComparison.Ordinal) ? c3
             : url.EndsWith("/catalog-c2.signed.json", StringComparison.Ordinal) ? c2 : c1;

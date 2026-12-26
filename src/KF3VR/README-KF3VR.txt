@@ -1,0 +1,79 @@
+Killing Floor 3 VR  |  Steam 1430190, build 27276566  |  Preview
+
+READ THIS FIRST
+- Offline solo only. The mod runs without the game's anti-cheat. It switches
+  itself off, and the game closes, as soon as the game connects to a server.
+- To play online, start the game from Steam as usual. That start has nothing
+  to do with the mod, and no file of the game is changed.
+- The game's license does not allow mods. You use this at your own risk,
+  including the risk for your account. The mod does not hide from the
+  anti-cheat and does not work while it is active.
+- Not made or supported by Tripwire Interactive.
+
+START
+1. Start Steam. Close web browsers: a page in them can make the picture stop.
+2. Connect the headset:
+   Quest 3  through Virtual Desktop, or through SteamVR.
+   PS VR2   switch it on with both controllers and start SteamVR.
+3. Use "Run the game" in the Trilex Mod Installer, or Play-KF3VR.cmd in this
+   folder. You can make a desktop shortcut to that file.
+A window opens and says which headset it has found. If none is there yet, it
+waits for up to three minutes. Keep the window open while you play.
+Look straight ahead for a second after you put the headset on.
+
+Sometimes, about once in ten starts, the game stays on "loading profile data".
+The window notices that after 40 seconds and starts the game again by itself.
+
+CONTROLS (Quest 3, in brackets PS VR2)
+Hold the right grip: a card with all the buttons appears at your hand.
+Both grips + Menu (L1 + R1 + Options)   VR settings
+Menu (Options)                          menu of the game
+Left stick                              walk, pressed: sprint
+Right stick                             turn, up: knife, down: trader
+Both sticks pressed                     look straight ahead again
+Right trigger                           fire. Raise the gun to your eye to aim
+Left trigger                            flashlight, with two guns: left gun
+A (Cross)                               jump
+B (Circle)                              dash, held: crouch
+X (Square)                              magazine out, use. Held: heal
+Y (Triangle)                            next weapon
+Right grip + B (R1 + Circle)            gadget
+Right grip + Menu (R1 + Options)        missions
+
+WITH YOUR HANDS
+Reload     the hints at the gun show each step. Take the new magazine at your
+           belt. Without gestures: VR settings, Hands
+Two hands  hold the front of the gun with the grip of your left hand
+Grenade    grip at the buckle of your belt, swing and let go
+Heal       grip at the middle of your chest, then touch your other hand
+Knife      right grip at the left side of your chest. Swing to hit
+Left-handed mode, turning, height, comfort and picture are in the VR settings.
+
+THE START WINDOW CAN DO MORE
+Launch-KF3VR.ps1 -CheckOnly          checks the files and the headset only
+Launch-KF3VR.ps1 -Headset quest3     uses the settings for Quest 3
+Launch-KF3VR.ps1 -Headset psvr2      uses the settings for PS VR2
+
+PS VR2 EXTRAS
+Eye-tracked foveation and the resistance of the triggers need the PSVR2
+Toolkit. The game plays without it.
+
+YOUR FILES
+%LOCALAPPDATA%\KF3VR\kf3vr_quest3.ini and kf3vr_psvr2.ini   your VR settings
+%LOCALAPPDATA%\KF3VR\kf3vr_buttons.ini   your own buttons, if you put a copy of
+                                         kf3vr_buttons.ini there
+%LOCALAPPDATA%\KF3VR\Logs                logs of the last ten starts
+Updates, repairs and uninstalling leave them alone. Look through a log before
+you share it: it can contain folder names of your PC.
+
+WHAT THE MOD DOES TO YOUR PC
+The game runs from KF3VR\session, a folder of links to the installed files. It
+exists only while you play. The active OpenXR runtime of Windows, SteamVR's
+settings and Virtual Desktop stay as they are.
+To remove the mod, use Uninstall in the Trilex Mod Installer.
+
+LIMITS OF THIS PREVIEW
+- It fits one build of the game. After a game update the window says so and
+  does not start the game. Wait for a new version of the mod then.
+- Whole missions with the trader and a boss are not confirmed in a headset yet.
+- PS VR2 has been tested in a simulator only.

@@ -35,18 +35,20 @@ Right trigger                           fire. Raise the gun to your eye to aim
 Left trigger                            flashlight, with two guns: left gun
 A (Cross)                               jump
 B (Circle)                              dash, held: crouch
-X (Square)                              magazine out, use. Held: heal
+X (Square)                              magazine out, use. Twice: whole reload.
+                                        Held: heal
 Y (Triangle)                            next weapon
 Right grip + B (R1 + Circle)            gadget
 Right grip + Menu (R1 + Options)        missions
 
 WITH YOUR HANDS
 Reload     the hints at the gun show each step. Take the new magazine at your
-           belt. Without gestures: VR settings, Hands
+           belt. Without gestures: press X twice
 Two hands  hold the front of the gun with the grip of your left hand
 Grenade    grip at the buckle of your belt, swing and let go
 Heal       grip at the middle of your chest, then touch your other hand
 Knife      right grip at the left side of your chest. Swing to hit
+Mission    turn the palm of your left hand up to see the wave and the mission
 Left-handed mode, turning, height, comfort and picture are in the VR settings.
 
 THE START WINDOW CAN DO MORE

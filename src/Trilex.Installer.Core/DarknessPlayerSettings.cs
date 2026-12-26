@@ -12,7 +12,7 @@ public static class DarknessPlayerSettings
     [
         "VRSettings/NIS", "VRSettings/NISPercent", "VRSettings/Supersampling", "VRSettings/HeadRelativeMovement",
         "VRSettings/AimIndicator", "VRSettings/WeaponLaser", "VRSettings/CinemaMode",
-        "VRSettings/LeftHanded", "VRSettings/SwapSticks",
+        "VRSettings/LeftHanded", "VRSettings/SwapSticks", "VRSettings/ScreenHeight", "VRSettings/ScreenDistance",
         "Input/TentacleControllerGuide", "Input/TentacleButtonThrow", "Input/DoubleTapX"
     ];
 

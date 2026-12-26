@@ -66,7 +66,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     {
         if(Busy||id==gameId||!catalog.Games.Any(x=>x.Id==id))return;
         gameId=id;HdTextures=false; GameRoot=""; DetectionStatus=Game.State=="coming_soon"?L["Blocked"]:""; Modules.Clear();
-        needsRepair=false;RefreshModules();RefreshActions(); Changed(nameof(SingularityOptions));Changed(nameof(DarknessOptions));Changed(nameof(LaunchLabel));Changed(nameof(IsWonderlands));Changed(nameof(WonderlandsOptions));Changed(nameof(EpicPackageNoteVisibility));Changed(nameof(EpicPackageNote));
+        needsRepair=false;readyToPlay=false;RefreshModules();RefreshActions(); Changed(nameof(SingularityOptions));Changed(nameof(DarknessOptions));Changed(nameof(LaunchLabel));Changed(nameof(IsWonderlands));Changed(nameof(WonderlandsOptions));Changed(nameof(EpicPackageNoteVisibility));Changed(nameof(EpicPackageNote));
     }
     private GameLocation? location;
     private InstallPlan? plan;
@@ -94,12 +94,18 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     private string psvr2Status="";
     public string Psvr2Status{get=>psvr2Status;private set{psvr2Status=value;Changed();}}
     public bool Offline{get=>offline;set{offline=value;Changed();}}
-    public bool Busy{get=>busy;private set{busy=value;Changed();Changed(nameof(NotBusy));Changed(nameof(CanManage));Changed(nameof(CanLaunch));Changed(nameof(CanInstall));}}
+    public bool Busy{get=>busy;private set{busy=value;Changed();Changed(nameof(NotBusy));Changed(nameof(CanManage));Changed(nameof(CanLaunch));Changed(nameof(CanInstall));ChangedStartGame();}}
     public bool NotBusy=>!Busy;
     public bool CanInstall=>plan is not null&&!Busy;
     public bool CanManage{get{if(Busy||string.IsNullOrWhiteSpace(root))return false;try{return installer.Receipt(root)?.GameId==gameId;}catch(Exception e)when(e is ArgumentException or IOException or InvalidDataException or JsonException or UnauthorizedAccessException){return false;}}}
     public bool CanLaunch=>CanManage&&GameLauncher.CanLaunch(Game,location,installer.Receipt(root));
     public string LaunchLabel=>L["LaunchGame"];
+    // The guided window has one button beside the progress bar: Cancel, and once an
+    // installation is finished or the game was started from here, Start game.
+    private bool readyToPlay;
+    public Visibility StartGameVisibility=>readyToPlay&&CanLaunch?Visibility.Visible:Visibility.Collapsed;
+    public Visibility CancelVisibility=>StartGameVisibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
+    private void ChangedStartGame(){Changed(nameof(StartGameVisibility));Changed(nameof(CancelVisibility));}
     public Visibility ReviewVisibility=>showReview?Visibility.Visible:Visibility.Collapsed;
     public double Percent{get=>percent;private set{percent=value;Changed();}}
     public InstallerViewModel(bool portable=false)
@@ -191,7 +197,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         try{return installer.Receipt(path);}catch(Exception e)when(e is ArgumentException or IOException or InvalidDataException or JsonException or UnauthorizedAccessException){return null;}
     }
     public string PrimaryActionLabel=>L["InstallSelected"];
-    private void RefreshActions(){Changed(nameof(PrimaryActionLabel));Changed(nameof(CanManage));Changed(nameof(CanLaunch));}
+    private void RefreshActions(){Changed(nameof(PrimaryActionLabel));Changed(nameof(CanManage));Changed(nameof(CanLaunch));ChangedStartGame();}
 
     private async Task RefreshLatestCatalog(CancellationToken ct)
     {
@@ -301,10 +307,15 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         var summary=Activity;
         Activity=summary+"\n"+L["Finishing"];
         await ScanLibrary(ct);
+        MessageBox.Show(Application.Current.MainWindow,L["Finished"]+"\n\n"+Finish(summary),"Trilex Mod Installer",MessageBoxButton.OK,MessageBoxImage.Information);
+    }
+    internal string Finish(string summary)
+    {
         var next=gameId==MarthaRuntime.GameId ? L["FinishedMartha"] : gameId==CrisolRuntime.GameId ? L["FinishedCrisol"] : gameId==Kf3Runtime.GameId ? L["FinishedKf3"] : L["FinishedNext"]+(gameId==PreSequelRuntime.GameId?"\n"+L["FinishedPreSequel"]:gameId==Trepang2Runtime.GameId?"\n"+L["FinishedTrepang2"]:"");
         Activity=L["Finished"]+" "+next.Replace("\n"," ")+"\n"+summary;
         Log("Installation finished");
-        MessageBox.Show(Application.Current.MainWindow,L["Finished"]+"\n\n"+next,"Trilex Mod Installer",MessageBoxButton.OK,MessageBoxImage.Information);
+        readyToPlay=true;
+        return next;
     }
     public async Task ConfigurePsvr2(CancellationToken ct) => await Psvr2Action(ct, (status, clients) => Psvr2ToolkitSetup.Offer(http, Home, ui=="pl", Offline, status, clients, ct));
     public async Task CalibratePsvr2(CancellationToken ct) => await Psvr2Action(ct, (status, clients) => Psvr2ToolkitSetup.Calibrate(http, Home, ui=="pl", Offline, status, clients, ct));
@@ -355,7 +366,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     }
     public async Task Review(CancellationToken ct)
     {
-        Invalidate();
+        Invalidate();readyToPlay=false;
         if(!portableKit && catalog.ExpiresUtc<=DateTimeOffset.UtcNow)throw new InvalidDataException("Catalog expired; fetch a current signed catalog");
         await Validate(ct);
         ExecutableConsent? consent=null;
@@ -564,7 +575,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     internal string VerificationText(List<string> failures,InstallReceipt? receipt)=>failures.Count>0?"Repair required: "+string.Join(", ",failures):(receipt?.ReconstructionWarnings?.Count??0)==0?L["Verified"]:L["VerifiedExceptions"]+"\n"+string.Join("\n",receipt!.ReconstructionWarnings!.Select(w=>w.Path));
     internal IProgress<ProgressInfo> BeginInstallProgress(string version)
     {
-        Activity=L[ManualExport?"ExportPreparing":"Installing"];Log((ManualExport?"Manual export started ":"Install started ")+version);
+        readyToPlay=false;Activity=L[ManualExport?"ExportPreparing":"Installing"];Log((ManualExport?"Manual export started ":"Install started ")+version);
         string? lastProgress=null;
         // Preparation can dominate the runtime; phase percentages are not overall progress.
         // Keep one stable user-facing message and record details only on phase/item changes.
@@ -622,7 +633,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         if(!GameLauncher.CanLaunch(Game,location,receipt))throw new InvalidOperationException("Verify a managed installation first");
         var start=GameLauncher.CreateStartInfo(Game,location!,receipt!);
         Log("Launch requested: "+Game.Id+"; route="+(start.FileName.StartsWith("steam://",StringComparison.OrdinalIgnoreCase)?"Steam appmanifest":"direct EXE")+"; target="+start.FileName+"; cwd="+start.WorkingDirectory);
-        startProcess(start);}
+        startProcess(start);readyToPlay=true;}
     public void OpenLogs()=>Process.Start(new ProcessStartInfo(Home){UseShellExecute=true});
     public void Dispose(){cancellation?.Cancel();http.Dispose();}
 }

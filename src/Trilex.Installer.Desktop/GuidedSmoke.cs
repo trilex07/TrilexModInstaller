@@ -64,6 +64,7 @@ internal static class GuidedSmoke
                     window.SteamOptions.Visibility!=Visibility.Collapsed || !window.LaunchHint.Text.Contains("offline solo"))
                     throw new InvalidDataException("Incorrect Killing Floor 3 launch instructions");
                 Render("04-kf3-install");
+                await CheckStartGame(window,model,directory,Render);
                 model.Offline=true;
                 await model.SaveManualZip(Path.Combine(directory,"KF3VR-Basic.zip"),false,default);
                 return;
@@ -121,5 +122,35 @@ internal static class GuidedSmoke
                 await model.SaveManualZip(Path.Combine(directory,full?"SingularityVR-Full-Offline.zip":"SingularityVR-Basic.zip"),full,default);
         }
         finally { window.Close(); }
+    }
+    // The button beside the progress bar, with a synthetic game folder and receipt: nothing is installed or started.
+    static async Task CheckStartGame(GuidedWindow window,InstallerViewModel model,string directory,Action<string> render)
+    {
+        const System.Reflection.BindingFlags Private=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        void Expect(bool start,bool cancel,string when)
+        {
+            window.Feedback.Visibility=Visibility.Visible;
+            Dispatcher.CurrentDispatcher.Invoke(()=>{},DispatcherPriority.Background);
+            if((window.StartGame.Visibility==Visibility.Visible)!=start || (window.CancelWork.Visibility==Visibility.Visible)==start || (!start&&window.CancelWork.IsEnabled!=cancel))
+                throw new InvalidDataException("Wrong button beside the progress bar "+when);
+        }
+        Expect(false,false,"before an installation");
+        var game=(Core.GameManifest)typeof(InstallerViewModel).GetProperty("Game",Private)!.GetValue(model)!;
+        var folder=Path.GetFullPath(Path.Combine(directory,"start-game-fixture"));
+        Directory.CreateDirectory(folder);
+        model.GameRoot=folder;
+        typeof(InstallerViewModel).GetField("location",Private)!.SetValue(model,new Core.GameLocation(folder,"Manual",true,"Synthetic",game.ExeSha256[0]));
+        var state=new Core.TransactionInstaller(Path.Combine(model.Home,"installations"),new WindowsProcessGuard()).StateDirectory(folder);
+        Directory.CreateDirectory(state);
+        Core.Json.Write(Path.Combine(state,"installed.json"),new Core.InstallReceipt("trilex-install-v1",folder,game.Id,"fixture",new("en","en","en",[]),[],"fixture"));
+        await model.Run(_=>Task.CompletedTask);
+        Expect(false,false,"before this installation, with the mod already there");
+        await model.Run(_=>{model.Finish("Installed files verified.");Expect(false,true,"while the installer is still working");return Task.CompletedTask;});
+        Expect(true,false,"after an installation");
+        render("05-kf3-finished");
+        File.Delete(Path.Combine(state,"installed.json"));
+        await model.Run(_=>Task.CompletedTask);
+        Expect(false,false,"after an uninstall");
+        model.GameRoot="";
     }
 }

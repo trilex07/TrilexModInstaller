@@ -128,9 +128,9 @@ internal static class UiSmoke
             var state=installer.StateDirectory(folder);Directory.CreateDirectory(state);
             var receipt=new InstallReceipt("trilex-install-v1",folder,id,"fixture",new("en","en","en",[]),[],"fixture",ExecutableConsent:new(folder,location.ExeHash!));
             Json.Write(Path.Combine(state,"installed.json"),receipt);
-            if(!vm.CanLaunch)throw new InvalidDataException("Reviewed launch unavailable before operation");
+            if(!vm.CanLaunch||vm.StartGameVisibility==Visibility.Visible)throw new InvalidDataException("Reviewed launch unavailable before operation");
             vm.Run(ct=>{vm.Launch(Start);return Task.CompletedTask;}).GetAwaiter().GetResult();
-            if(calls!=1||!vm.CanLaunch)throw new InvalidDataException("Busy wrapper refused valid launch");
+            if(calls!=1||!vm.CanLaunch||vm.StartGameVisibility!=Visibility.Visible||vm.CancelVisibility==Visibility.Visible)throw new InvalidDataException("Busy wrapper refused valid launch");
             File.AppendAllText(exe,"changed");
             vm.Run(ct=>{vm.Launch(Start);return Task.CompletedTask;}).GetAwaiter().GetResult();
             if(calls!=1||!vm.Activity.Contains("Executable changed after review"))throw new InvalidDataException("Launch accepted changed executable");

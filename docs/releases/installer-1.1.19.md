@@ -21,7 +21,7 @@ The mod runs without the game's anti-cheat and switches itself off when the game
 1. Open [Trilex Mod Installer 1.1.19 for Windows x64](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip) or accept the update in your installer.
 2. Choose **Killing Floor 3 VR** and install.
 3. Start Steam and connect your headset: Quest 3 through Virtual Desktop or SteamVR, PS VR2 through SteamVR.
-4. Press **Run the game**. It finds the headset by itself and picks the right settings for it.
+4. Press **Start game** right after the installation, or **Run the game** any time later. It finds the headset by itself and picks the right settings for it.
 
 Close your web browser before you play. Hold the right grip in the game to see all the buttons.
 
@@ -29,6 +29,10 @@ Close your web browser before you play. Hold the right grip in the game to see a
 
 - The mod fits the current Steam build of the game. After a game update it tells you that it needs a new version.
 - About one start in ten hangs while the game loads your profile. The mod notices that and starts the game again by itself.
+
+### Installer change for every game
+
+When an installation is finished, the **Cancel** button turns into **Start game**.
 
 ### Testing and feedback
 

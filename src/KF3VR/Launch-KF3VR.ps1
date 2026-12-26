@@ -61,7 +61,7 @@ $Sentences = @{
     controllers     = 'The controllers work.'
 }
 
-function Say([string]$Text) { [Console]::Out.WriteLine('{0:HH:mm:ss}  {1}' -f (Get-Date), $Text) }
+function Say([string]$Text) { [Console]::Out.WriteLine(('{0:HH:mm:ss}  {1}' -f (Get-Date), $Text)) }
 
 # A sentence for the player: what is missing and what to do. Nothing has been started then.
 function Deny([string]$Text) { throw (New-Object OperationCanceledException $Text) }

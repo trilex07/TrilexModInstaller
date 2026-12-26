@@ -22,6 +22,10 @@ try {
     $env:LOCALAPPDATA = Join-Path $base 'local'
     Set-Location -LiteralPath $mod
     . .\Launch-KF3VR.ps1
+    $console = [Console]::Out; $written = New-Object IO.StringWriter
+    [Console]::SetOut($written)
+    try { Say 'No {0} headset' } finally { [Console]::SetOut($console) }
+    Check ($written.ToString() -match '^\d\d:\d\d:\d\d  No \{0\} headset\r?\n$') 'a sentence comes with its time'
     $said = New-Object Collections.Generic.List[string]
     function Say([string]$Text) { $said.Add($Text) }
     function Stock { ($files.Keys | Sort-Object | ForEach-Object { "$_=$([IO.File]::ReadAllText($_))" }) -join '|' }

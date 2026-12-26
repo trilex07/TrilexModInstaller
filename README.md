@@ -4,6 +4,8 @@ Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**,
 
 **[Download the latest installer for Windows](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip)** · **[VR controls](docs/VR-CONTROLS.md)**
 
+**Support me:** https://www.paypal.me/trilex007
+
 ## Tiny Tina’s Wonderlands VR · Steam and Epic · December 21, 2026
 
 **Turn in your room and sprint where you’re facing.** In **VR Settings → Controls → Move direction**, choose **Head + body**. Push the left stick forward and click it to sprint. The in-game audio listener turns with your headset. Your controller still aims the weapon. **Head** keeps the previous movement-only behavior.

@@ -61,7 +61,7 @@ internal static class GuidedSmoke
                 Render("03-kf3-method");
                 window.ShowInstallOptions();
                 if(window.MarthaLaunch.Visibility!=Visibility.Visible || window.CustomCard.Visibility!=Visibility.Collapsed ||
-                    window.SteamOptions.Visibility!=Visibility.Collapsed || !window.LaunchHint.Text.Contains("offline solo"))
+                    window.SteamOptions.Visibility!=Visibility.Collapsed || !window.LaunchHint.Text.Contains(model.L["GuidedKf3Launch"]))
                     throw new InvalidDataException("Incorrect Killing Floor 3 launch instructions");
                 Render("04-kf3-install");
                 await CheckStartGame(window,model,directory,Render);
@@ -114,7 +114,7 @@ internal static class GuidedSmoke
             Click(window.Back);Click(window.Back);
             Click(((StackPanel)((Border)window.Methods.Children[1]).Child).Children.OfType<Button>().Single());
             window.Full.IsChecked=true;
-            if(window.Download.Content?.ToString()!="Download Full Offline ZIP")throw new InvalidDataException("ZIP choice not reflected in action.");
+            if(window.Download.Content?.ToString()!=model.L["GuidedDownloadFull"])throw new InvalidDataException("ZIP choice not reflected in action.");
             Render("05-zip");
             model.Offline=true;
             model.GameRoot="";

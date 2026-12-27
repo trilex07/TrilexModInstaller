@@ -74,7 +74,25 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     private string ui="en",text="en",voice="en",root="",activity="",detection="",review="",trust="";
     private bool busy,offline,showReview;
     private double percent;
-    public string UiLanguage{get=>ui;set{if(Busy||value==ui||value is not("en"or"pl"))return;ui=value;L.Set(value);RefreshModules();Changed();RefreshActions();Changed(nameof(LaunchLabel));Changed(nameof(InstallActionLabel));Activity=L["Initial"];RefreshPsvr2Status();SavePreferences();}}
+    public string UiLanguage
+    {
+        get=>ui;
+        set
+        {
+            if(Busy||value==ui||value is not("en"or"pl"))return;
+            var statusKey=new[]{"Blocked","NoGame","Compatible","UnverifiedBuild","Wrong"}
+                .FirstOrDefault(key=>DetectionStatus==L[key]||DetectionStatus.StartsWith(L[key]+" ",StringComparison.Ordinal));
+            var detail=statusKey is null?"":DetectionStatus[L[statusKey].Length..];
+            ui=value;
+            L.Set(value);
+            if(statusKey is not null) DetectionStatus=L[statusKey]+detail;
+            RefreshModules();Changed();RefreshActions();Changed(nameof(SelectionSummary));
+            Changed(nameof(LaunchLabel));Changed(nameof(InstallActionLabel));Activity=L["Initial"];RefreshPsvr2Status();
+            try{InstallerLanguage.Save(Home,ui);}
+            catch(Exception e)when(e is IOException or UnauthorizedAccessException)
+            {Activity=ui=="pl"?"Nie udało się zapisać języka.":"Could not save your language choice.";}
+        }
+    }
     public string TextLanguage{get=>text;set{if(value is not("en"or"pl"))return;text=value;SyncLanguageModule("polish-text",value=="pl");Invalidate();Changed();SavePreferences();}}
     public string VoiceLanguage{get=>voice;set{if(value is not("en"or"pl"))return;voice=value;SyncLanguageModule("polish-dubbing",value=="pl");Invalidate();Changed();SavePreferences();}}
     public string GameRoot{get=>root;set{
@@ -129,10 +147,11 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
             !Version.TryParse(catalog.Version,out var selected) || !Version.TryParse(bundled.Version,out var adjacent) ||
             adjacent>=selected)){catalog=bundled;catalogEnvelope=catalogs.LastVerifiedEnvelope!;}
         portableKit=portable;offline=portable;
+        ui=InstallerLanguage.Load(Home);
         installer=new(Path.Combine(Home,"installations"),new WindowsProcessGuard());
         if(!portableKit && File.Exists(Path.Combine(Home,"preferences.json")))
         {
-            try{var saved=Json.Read<Dictionary<string,string>>(Path.Combine(Home,"preferences.json"));ui=saved.GetValueOrDefault("ui","en");text=saved.GetValueOrDefault("text","en");voice=saved.GetValueOrDefault("voice","en");}catch(Exception e)when(e is IOException or JsonException){Log(e.Message);}
+            try{var saved=Json.Read<Dictionary<string,string>>(Path.Combine(Home,"preferences.json"));text=saved.GetValueOrDefault("text","en");voice=saved.GetValueOrDefault("voice","en");}catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException){Log(e.Message);}
         }
         L.Set(ui);RefreshModules();RefreshPsvr2Status();Activity=catalog.ExpiresUtc<=DateTimeOffset.UtcNow?"Catalog expired. Update catalog before installation; recovery remains available.":L["Initial"];TrustStatus=L["Trust"]+" · catalog "+catalog.Version;
     }
@@ -157,7 +176,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
             Modules.Add(vm);
         }
     }
-    public string SelectionSummary => string.Join("\n", new[]{"Basic VR"}.Concat(Modules.Where(m=>m.Selectable && m.Selected).Select(m=>m.Name)).Concat(hdTextures && gameId=="darkness2" ? new[]{"HD textures"} : Array.Empty<string>()));
+    public string SelectionSummary => string.Join("\n", new[]{"Basic VR"}.Concat(Modules.Where(m=>m.Selectable && m.Selected).Select(m=>m.Name)).Concat(hdTextures && gameId=="darkness2" ? new[]{ui=="pl"?"Tekstury HD":"HD textures"} : Array.Empty<string>()));
     private void Invalidate(){Changed(nameof(SelectionSummary));plan=null;showReview=false;Changed(nameof(CanInstall));Changed(nameof(ReviewVisibility));}
     private void Log(string message)=>File.AppendAllText(Path.Combine(Home,"installer.log"),DateTimeOffset.Now.ToString("o")+" "+message.Replace(Home,"%INSTALLER_DATA%",StringComparison.OrdinalIgnoreCase).Replace(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"%USERPROFILE%",StringComparison.OrdinalIgnoreCase)+Environment.NewLine);
     public async Task Run(Func<CancellationToken,Task> action)

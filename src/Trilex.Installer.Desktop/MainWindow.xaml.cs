@@ -9,7 +9,7 @@ public partial class MainWindow : Window
     public MainWindow(string? selectedGame=null)
     {
         InitializeComponent();DataContext=vm;
-        if(selectedGame!=null){vm.SelectGame(selectedGame);vm.UiLanguage="en";}
+        if(selectedGame!=null)vm.SelectGame(selectedGame);
         Closing+=(s,e)=>{if(vm.Busy){vm.Cancel();e.Cancel=true;}else vm.Dispose();};
         Loaded+=async(s,e)=>await vm.Run(vm.Startup);
     }
@@ -36,6 +36,8 @@ public partial class MainWindow : Window
         InstallAction.BringIntoView();
         InstallAction.Focus();
     }
+    private void Ski_Click(object sender,RoutedEventArgs e)
+        => new SkiWindow(vm.Home, vm.UiLanguage, vm.Offline, language => vm.UiLanguage = language) { Owner=this }.ShowDialog();
     private async void Singularity_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect("singularity");
     private async void Wonderlands_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect("wonderlands");
     private async void Borderlands3_Click(object sender,RoutedEventArgs e)=>await SelectAndDetect(Borderlands3Runtime.GameId);

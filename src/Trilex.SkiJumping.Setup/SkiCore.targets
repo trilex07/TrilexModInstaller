@@ -1,0 +1,6 @@
+<Project>
+  <!-- Imported only for the isolated Core reference. Keep mod conversion tools out of the game installer. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Trilex.Installer.Core'">
+    <EmbeddedResource Remove="../../.build/ue3decode/Trilex.Ue3Decode.exe;../../.build/asset-worker/Trilex.AssetWorker.exe;../../.build/darkness-textures/Trilex.DarknessTextures.exe" />
+  </ItemGroup>
+</Project>

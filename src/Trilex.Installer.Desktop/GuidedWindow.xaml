@@ -14,50 +14,64 @@
   <Style x:Key="Subtitle" TargetType="TextBlock"><Setter Property="FontSize" Value="23"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,12"/></Style>
  </Window.Resources>
  <DockPanel Background="#F5F5F1">
-  <Border DockPanel.Dock="Top" Background="#19261F" Padding="28,12"><DockPanel><StackPanel x:Name="UpdateArea" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding InstallerVersionLabel}" Foreground="White" FontSize="14" HorizontalAlignment="Right"/><TextBlock Text="{Binding UpdateStatus}" Foreground="#9FD8B8" FontSize="12" HorizontalAlignment="Right"/></StackPanel><Button x:Name="UpdateNow" Content="Update now" Click="Update_Click" Margin="14,0,0,0" Padding="14,6" FontSize="14" Visibility="{Binding UpdateButtonVisibility}" IsEnabled="{Binding NotBusy}"/></StackPanel><StackPanel Orientation="Horizontal"><Image Source="Assets/Trilex_logo_128.png" Width="42" Height="42"/><TextBlock Foreground="White" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0" Text="Trilex Mod Installer"/></StackPanel></DockPanel></Border>
-  <Border DockPanel.Dock="Bottom" x:Name="Feedback" Background="#E7EEE7" Padding="28,10" Visibility="Collapsed"><DockPanel><Button x:Name="StartGame" DockPanel.Dock="Right" Style="{StaticResource Action}" Click="MarthaLaunch_Click" Content="Start game" Margin="16,0,0,0" Visibility="{Binding StartGameVisibility}"/><Button x:Name="CancelWork" DockPanel.Dock="Right" Click="Cancel_Click" Content="Cancel" IsEnabled="{Binding Busy}" Visibility="{Binding CancelVisibility}"/><StackPanel><TextBlock Text="{Binding Activity}"/><TextBlock Text="{Binding WorkDetail}"/><ProgressBar IsIndeterminate="{Binding Busy}" Value="{Binding Percent,Mode=OneWay}" Height="4"/></StackPanel></DockPanel></Border>
+  <Border DockPanel.Dock="Top" Background="#19261F" Padding="28,12"><DockPanel>
+   <ComboBox x:Name="LanguagePicker" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" MinWidth="110"
+    ItemsSource="{Binding Languages}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding UiLanguage,Mode=TwoWay}"
+    IsEnabled="{Binding NotBusy}" AutomationProperties.Name="{Binding L[GuidedLanguage]}"/>
+   <StackPanel x:Name="UpdateArea" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding InstallerVersionLabel}" Foreground="White" FontSize="14" HorizontalAlignment="Right"/><TextBlock MaxWidth="170" TextAlignment="Right" Text="{Binding UpdateStatus}" Foreground="#9FD8B8" FontSize="12" HorizontalAlignment="Right"/></StackPanel><Button x:Name="UpdateNow" Content="{Binding L[GuidedUpdate]}" Click="Update_Click" Margin="14,0,0,0" Padding="14,6" FontSize="14" Visibility="{Binding UpdateButtonVisibility}" IsEnabled="{Binding NotBusy}"/></StackPanel><StackPanel Orientation="Horizontal"><Image Source="Assets/Trilex_logo_128.png" Width="42" Height="42"/><TextBlock Foreground="White" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0" Text="Trilex Mod Installer"/></StackPanel></DockPanel></Border>
+  <Border DockPanel.Dock="Bottom" x:Name="Feedback" Background="#E7EEE7" Padding="28,10" Visibility="Collapsed"><DockPanel><Button x:Name="StartGame" DockPanel.Dock="Right" Style="{StaticResource Action}" Click="MarthaLaunch_Click" Content="{Binding L[GuidedStart]}" Margin="16,0,0,0" Visibility="{Binding StartGameVisibility}"/><Button x:Name="CancelWork" DockPanel.Dock="Right" Click="Cancel_Click" Content="{Binding L[Cancel]}" IsEnabled="{Binding Busy}" Visibility="{Binding CancelVisibility}"/><StackPanel><TextBlock Text="{Binding Activity}"/><TextBlock Text="{Binding WorkDetail}"/><ProgressBar IsIndeterminate="{Binding Busy}" Value="{Binding Percent,Mode=OneWay}" Height="4"/></StackPanel></DockPanel></Border>
   <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto"><StackPanel Margin="44,28" IsEnabled="{Binding NotBusy}">
    <Button x:Name="Back" Click="Back_Click" HorizontalAlignment="Left" Margin="0,0,0,22"/>
    <TextBlock x:Name="Heading" Style="{StaticResource Title}"/><TextBlock x:Name="Hint" FontSize="18" Foreground="#526157" Margin="0,8,0,25"/>
+   <Button x:Name="SkiCard" Click="Ski_Click" Margin="0,0,12,16" Padding="6" Background="#122E40" BorderBrush="#122E40" Foreground="White" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Ski Jumping TX Preview">
+    <DockPanel>
+     <Image DockPanel.Dock="Left" Width="88" Height="88" Source="Assets/SkiJumpingTX.png" Stretch="Uniform"/>
+     <TextBlock DockPanel.Dock="Right" Text="{Binding L[SkiView]}" Margin="12,0,20,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#7DE4FF"/>
+     <StackPanel Margin="20,0,0,0" VerticalAlignment="Center">
+      <TextBlock Text="{Binding L[SkiKind]}" FontSize="13" Foreground="#9BE4FF"/>
+      <TextBlock Text="Ski Jumping TX Preview" FontSize="25" FontWeight="SemiBold"/>
+     </StackPanel>
+    </DockPanel>
+   </Button>
    <UniformGrid x:Name="Library" Columns="2"/>
    <UniformGrid x:Name="Methods" Columns="2">
-    <Border Style="{StaticResource Card}" Background="#E7EEE7"><StackPanel><TextBlock Text="Automatic installation" Style="{StaticResource Subtitle}"/><TextBlock Text="Install the mod into your game folder." Margin="0,0,0,24"/><Button Content="Install mod" Style="{StaticResource Action}" Click="InstallMethod_Click"/></StackPanel></Border>
-    <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Manual installation" Style="{StaticResource Subtitle}"/><TextBlock Text="Save an offline kit for this PC or another one." Margin="0,0,0,24"/><Button Content="Download ZIP" Click="ZipMethod_Click"/></StackPanel></Border>
+    <Border Style="{StaticResource Card}" Background="#E7EEE7"><StackPanel><TextBlock Text="{Binding L[GuidedAutomatic]}" Style="{StaticResource Subtitle}"/><TextBlock Text="{Binding L[GuidedAutomaticHint]}" Margin="0,0,0,24"/><Button Content="{Binding L[Install]}" Style="{StaticResource Action}" Click="InstallMethod_Click"/></StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="{Binding L[GuidedManual]}" Style="{StaticResource Subtitle}"/><TextBlock Text="{Binding L[GuidedManualHint]}" Margin="0,0,0,24"/><Button Content="{Binding L[GuidedDownloadZip]}" Click="ZipMethod_Click"/></StackPanel></Border>
    </UniformGrid>
-   <StackPanel x:Name="Folder" Margin="0,0,0,22"><TextBlock Text="Game folder" FontWeight="SemiBold" Margin="0,0,0,8"/><DockPanel><Button DockPanel.Dock="Right" Click="Browse_Click" Content="Browse…"/><TextBox Text="{Binding GameRoot,UpdateSourceTrigger=PropertyChanged}" Background="White" Foreground="#202822" CaretBrush="#202822" VerticalContentAlignment="Center" AutomationProperties.Name="Game folder"/></DockPanel><TextBlock Text="{Binding DetectionStatus}" Foreground="#526157"/></StackPanel>
+   <StackPanel x:Name="Folder" Margin="0,0,0,22"><TextBlock Text="{Binding L[GuidedGameFolder]}" FontWeight="SemiBold" Margin="0,0,0,8"/><DockPanel><Button DockPanel.Dock="Right" Click="Browse_Click" Content="{Binding L[Browse]}"/><TextBox Text="{Binding GameRoot,UpdateSourceTrigger=PropertyChanged}" Background="White" Foreground="#202822" CaretBrush="#202822" VerticalContentAlignment="Center" AutomationProperties.Name="{Binding L[GuidedGameFolder]}"/></DockPanel><TextBlock Text="{Binding DetectionStatus}" Foreground="#526157"/></StackPanel>
    <UniformGrid x:Name="Modes" Columns="2">
-    <Border Style="{StaticResource Card}" Background="#E7EEE7"><StackPanel><TextBlock Text="Quick Install" Style="{StaticResource Subtitle}"/><TextBlock x:Name="QuickDescription" TextWrapping="Wrap" Text="Install Basic VR with the original textures and audio." Margin="0,0,0,20"/><Button Style="{StaticResource Action}" Content="Install Basic VR" Click="Quick_Click"/></StackPanel></Border>
-    <Border x:Name="CustomCard" Style="{StaticResource Card}"><StackPanel><TextBlock Text="Custom Install" Style="{StaticResource Subtitle}"/><TextBlock Text="Choose which add-ons to install with Basic VR." Margin="0,0,0,20"/><Button Content="Choose add-ons  ›" Click="Custom_Click"/></StackPanel></Border>
+    <Border Style="{StaticResource Card}" Background="#E7EEE7"><StackPanel><TextBlock Text="{Binding L[GuidedQuick]}" Style="{StaticResource Subtitle}"/><TextBlock x:Name="QuickDescription" TextWrapping="Wrap" Margin="0,0,0,20"/><Button Style="{StaticResource Action}" Content="{Binding L[GuidedInstallBasic]}" Click="Quick_Click"/></StackPanel></Border>
+    <Border x:Name="CustomCard" Style="{StaticResource Card}"><StackPanel><TextBlock Text="{Binding L[GuidedCustom]}" Style="{StaticResource Subtitle}"/><TextBlock Text="{Binding L[GuidedCustomHint]}" Margin="0,0,0,20"/><Button Content="{Binding L[GuidedAddOns]}" Click="Custom_Click"/></StackPanel></Border>
     <Border x:Name="MarthaLaunch" Style="{StaticResource Card}" Visibility="Collapsed">
      <StackPanel>
-      <TextBlock Text="Play in VR" Style="{StaticResource Subtitle}"/>
-      <TextBlock x:Name="LaunchHint" Text="Connect your headset. For Quest 3 at 72 Hz, disable Synchronous Spacewarp in Virtual Desktop." TextWrapping="Wrap" Margin="0,0,0,12"/>
+      <TextBlock Text="{Binding L[SkiVR]}" Style="{StaticResource Subtitle}"/>
+      <TextBlock x:Name="LaunchHint" TextWrapping="Wrap" Margin="0,0,0,12"/>
       <StackPanel x:Name="SteamOptions">
-      <TextBlock Text="Steam launch options" FontWeight="SemiBold"/>
+      <TextBlock Text="{Binding L[GuidedSteamOptions]}" FontWeight="SemiBold"/>
       <TextBox x:Name="MarthaArguments" IsReadOnly="True" TextWrapping="Wrap" Background="#F0F5F1" Foreground="#19261F" FontFamily="Consolas" FontSize="15" Padding="8,6" BorderThickness="0" Margin="0,6,0,16"/>
       </StackPanel>
-      <Button Content="Run the game" IsEnabled="{Binding CanLaunch}" Click="MarthaLaunch_Click"/>
+      <Button Content="{Binding L[LaunchGame]}" IsEnabled="{Binding CanLaunch}" Click="MarthaLaunch_Click"/>
      </StackPanel>
     </Border>
    </UniformGrid>
    <Grid x:Name="Options"><Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
-    <Border Style="{StaticResource Card}"><StackPanel><ItemsControl x:Name="Extras"><ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Name}" IsChecked="{Binding Selected}" IsEnabled="{Binding Selectable}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl><CheckBox Content="HD textures" Visibility="{Binding DarknessOptions}" IsChecked="{Binding HdTextures}"/><CheckBox Content="Epic Games version" Visibility="{Binding WonderlandsOptions}" IsChecked="{Binding EpicVersion}"/><TextBlock x:Name="NoExtras" Text="Basic VR includes all components for this game."/></StackPanel></Border>
-    <Border Grid.Column="1" Style="{StaticResource Card}" Background="#E7EEE7"><StackPanel><TextBlock Text="Your selection" Style="{StaticResource Subtitle}"/><TextBlock Text="{Binding SelectionSummary}" Margin="0,0,0,20"/><Button Content="Install selected components" Style="{StaticResource Action}" Click="InstallCustom_Click"/></StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel><ItemsControl x:Name="Extras"><ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Name}" IsChecked="{Binding Selected}" IsEnabled="{Binding Selectable}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl><CheckBox Content="{Binding L[GuidedHD]}" Visibility="{Binding DarknessOptions}" IsChecked="{Binding HdTextures}"/><CheckBox Content="{Binding L[EpicVersion]}" Visibility="{Binding WonderlandsOptions}" IsChecked="{Binding EpicVersion}"/><TextBlock x:Name="NoExtras" Text="{Binding L[GuidedNoExtras]}"/></StackPanel></Border>
+    <Border Grid.Column="1" Style="{StaticResource Card}" Background="#E7EEE7"><StackPanel><TextBlock Text="{Binding L[GuidedSelection]}" Style="{StaticResource Subtitle}"/><TextBlock Text="{Binding SelectionSummary}" Margin="0,0,0,20"/><Button Content="{Binding L[InstallSelected]}" Style="{StaticResource Action}" Click="InstallCustom_Click"/></StackPanel></Border>
    </Grid>
    <StackPanel x:Name="ZipOptions"><UniformGrid Columns="2">
-    <Border Style="{StaticResource Card}"><StackPanel><RadioButton x:Name="Basic" GroupName="Package" Content="Basic VR" Checked="PackageChanged"/><TextBlock Text="Core VR with the original game textures and audio."/></StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel><RadioButton x:Name="Basic" GroupName="Package" Content="Basic VR" Checked="PackageChanged"/><TextBlock Text="{Binding L[GuidedBasicZip]}"/></StackPanel></Border>
     <Border x:Name="FullCard" Style="{StaticResource Card}"><StackPanel><RadioButton x:Name="Full" GroupName="Package" Content="Full Offline" Checked="PackageChanged"/><TextBlock x:Name="FullDetail"/></StackPanel></Border>
-   </UniformGrid><TextBlock Text="Extract the ZIP on the target PC and run Prepare Manual Files. It uses your game files offline and creates a folder ready to copy." Margin="0,24"/><Button x:Name="Download" HorizontalAlignment="Right" Style="{StaticResource Action}" Click="Download_Click"/></StackPanel>
-   <Button x:Name="Prepare" Content="Prepare manual files…" Click="Prepare_Click" Style="{StaticResource Action}" HorizontalAlignment="Left"/>
+   </UniformGrid><TextBlock Text="{Binding L[GuidedZipHint]}" Margin="0,24"/><Button x:Name="Download" HorizontalAlignment="Right" Style="{StaticResource Action}" Click="Download_Click"/></StackPanel>
+   <Button x:Name="Prepare" Content="{Binding L[GuidedPrepare]}" Click="Prepare_Click" Style="{StaticResource Action}" HorizontalAlignment="Left"/>
    <StackPanel x:Name="Toolkit" Margin="0,28,0,0">
     <TextBlock Text="{Binding Psvr2Status}" Foreground="#526157"/>
     <WrapPanel Margin="0,12,0,0">
-     <Button Content="PSVR2 eye-tracking calibration" Click="Calibrate_Click"/>
-     <Button Content="Install PSVR2 Toolkit" Click="Toolkit_Click"/>
-     <Button Content="Locate PSVR2 Toolkit" Click="Locate_Click"/>
+     <Button Content="{Binding L[GuidedCalibrate]}" Click="Calibrate_Click"/>
+     <Button Content="{Binding L[GuidedToolkit]}" Click="Toolkit_Click"/>
+     <Button Content="{Binding L[GuidedLocate]}" Click="Locate_Click"/>
     </WrapPanel>
    </StackPanel>
-   <Button x:Name="Manage" HorizontalAlignment="Left" Margin="0,26,0,0" Content="Maintenance and advanced options…" Click="Manage_Click"/>
+   <Button x:Name="Manage" HorizontalAlignment="Left" Margin="0,26,0,0" Content="{Binding L[GuidedManage]}" Click="Manage_Click"/>
   </StackPanel></ScrollViewer>
  </DockPanel>
 </Window>

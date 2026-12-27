@@ -18,6 +18,8 @@ async Task Test(string name,Func<Task> body)
     try{await body();results.Add(new{name,status="PASS"});Console.WriteLine("PASS "+name);}
     catch(Exception e){failed++;results.Add(new{name,status="FAIL",error=e.ToString()});Console.WriteLine("FAIL "+name+": "+e);}
 }
+await Test("Ski Jumping TX",()=>SkiJumpingTxTests.Run(testRoot));
+if(args is ["--ski-only"]){Environment.ExitCode=failed;return;}
 Task Sync(Action a){a();return Task.CompletedTask;}
 void Assert(bool condition,string message="Assertion failed"){if(!condition)throw new Exception(message);}
 async Task Reject(Func<Task> action){try{await action();}catch(Exception e)when(e is IOException or InvalidDataException or InvalidOperationException or CryptographicException or UnauthorizedAccessException){return;}throw new Exception("Expected refusal");}

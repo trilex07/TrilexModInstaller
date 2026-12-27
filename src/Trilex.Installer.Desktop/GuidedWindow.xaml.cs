@@ -20,10 +20,15 @@ public partial class GuidedWindow : Window
         this.kit = kit;
         vm = new InstallerViewModel(kit != null);
         DataContext = vm;
-        vm.UiLanguage = "en";
+        vm.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(InstallerViewModel.UiLanguage)) return;
+            if (kit == null && vm.UpdateStatus.Length > 0) vm.RefreshUpdateStatus();
+            RefreshPageText();
+        };
         if (kit != null)
         {
-            if (!vm.ReleasedGames.Any(g => g.Id == kit.GameId)) throw new InvalidDataException("Game missing from the signed catalog.");
+            if (!vm.ReleasedGames.Any(g => g.Id == kit.GameId)) throw new InvalidDataException(vm.L["GuidedMissing"]);
             vm.SelectGame(kit.GameId);
             vm.ManualExport = true;
             vm.SelectPackage(kit.Full);
@@ -45,7 +50,7 @@ public partial class GuidedWindow : Window
     {
         var executable=Environment.ProcessPath;
         if(executable==null||vm.Busy||vm.AvailableUpdate==null)return;
-        if(MessageBox.Show(this,$"Download version {vm.AvailableUpdate.ToString(3)} (about 190 MB) and restart the installer?",
+        if(MessageBox.Show(this,string.Format(vm.L["GuidedUpdatePrompt"], vm.AvailableUpdate.ToString(3)),
             "Trilex Mod Installer",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         Feedback.Visibility=Visibility.Visible;
         await vm.Run(ct=>vm.SelfUpdate(executable,ct));
@@ -53,6 +58,9 @@ public partial class GuidedWindow : Window
         Process.Start(new ProcessStartInfo(executable){UseShellExecute=true});
         Close();
     }
+
+    private void Ski_Click(object sender,RoutedEventArgs e)
+        => new SkiWindow(vm.Home, vm.UiLanguage, vm.Offline, language => vm.UiLanguage = language) { Owner=this }.ShowDialog();
 
     private void PopulateLibrary()
     {
@@ -73,58 +81,66 @@ public partial class GuidedWindow : Window
         }
     }
 
+    private static Visibility Shown(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
     private void Navigate(Page target)
     {
         page=target;
         if(page!=Page.Games)PageScroll.ScrollToTop();
-        static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
-        Library.Visibility=Show(page==Page.Games); Methods.Visibility=Show(page==Page.Method);
-        Folder.Visibility=Show(page is Page.Install or Page.Portable); Modes.Visibility=Show(page==Page.Install);
-        Options.Visibility=Show(page==Page.Custom); ZipOptions.Visibility=Show(page==Page.Zip);
-        Prepare.Visibility=Show(page==Page.Portable); Manage.Visibility=Show(page is Page.Install or Page.Games);
-        Toolkit.Visibility=Show(page is Page.Install or Page.Games or Page.Portable);
+        SkiCard.Visibility=Shown(page==Page.Games);
+        Library.Visibility=Shown(page==Page.Games); Methods.Visibility=Shown(page==Page.Method);
+        Folder.Visibility=Shown(page is Page.Install or Page.Portable); Modes.Visibility=Shown(page==Page.Install);
+        Options.Visibility=Shown(page==Page.Custom); ZipOptions.Visibility=Shown(page==Page.Zip);
+        Prepare.Visibility=Shown(page==Page.Portable); Manage.Visibility=Shown(page is Page.Install or Page.Games);
+        Toolkit.Visibility=Shown(page is Page.Install or Page.Games or Page.Portable);
         Feedback.Visibility=Visibility.Collapsed;
-        Back.Visibility=Show(page is not (Page.Games or Page.Portable));
-        Back.Content=page switch {Page.Method=>"‹   Change game",Page.Custom=>"‹   Back to installation",_=>"‹   Back to install options"};
-        Heading.Text=page==Page.Games?"Choose a game":vm.GameName;
+        Back.Visibility=Shown(page is not (Page.Games or Page.Portable));
+        if (page == Page.Zip) Basic.IsChecked = true;
+        RefreshPageText();
+    }
+
+    // Changing language keeps the current step, package choice, feedback and scroll position.
+    private void RefreshPageText()
+    {
+        Back.Content=page switch {Page.Method=>vm.L["GuidedChangeGame"],Page.Custom=>vm.L["GuidedBackInstall"],_=>vm.L["GuidedBackOptions"]};
+        Heading.Text=page==Page.Games?vm.L["GuidedGames"]:vm.GameName;
         Hint.Text=page switch {
-            Page.Games=>"Select the game you want to play in VR.",
-            Page.Method=>"How would you like to install the mod?",
-            Page.Install=>"Automatic installation",
-            Page.Custom=>"Choose add-ons. Basic VR is included.",
-            Page.Zip=>"Choose a package to download.",
-            _=>kit?.Full==true?"Prepare Full Offline files":"Prepare Basic VR files"};
+            Page.Games=>vm.L["GuidedGamesHint"],
+            Page.Method=>vm.L["GuidedMethod"],
+            Page.Install=>vm.L["GuidedAutomatic"],
+            Page.Custom=>vm.L["GuidedCustomStep"],
+            Page.Zip=>vm.L["GuidedZip"],
+            _=>kit?.Full==true?vm.L["GuidedPrepareFull"]:vm.L["GuidedPrepareBasic"]};
         if(page==Page.Install)
         {
             var martha=vm.GameId==MarthaRuntime.GameId;
             var crisol=vm.GameId==CrisolRuntime.GameId;
             var kf3=vm.GameId==Kf3Runtime.GameId;
-            CustomCard.Visibility=Show(!martha&&!crisol&&!kf3);
-            MarthaLaunch.Visibility=Show(martha||crisol||kf3);
-            SteamOptions.Visibility=Show(!kf3);
+            CustomCard.Visibility=Shown(!martha&&!crisol&&!kf3);
+            MarthaLaunch.Visibility=Shown(martha||crisol||kf3);
+            SteamOptions.Visibility=Shown(!kf3);
             LaunchHint.Text=kf3
-                ? "Start Steam and connect your headset: Quest 3 through Virtual Desktop or SteamVR, PS VR2 through SteamVR. Then use Run the game. It finds the headset by itself and starts offline solo, without the anti-cheat. To play online, start the game from Steam as usual."
+                ? vm.L["GuidedKf3Launch"]
                 : crisol
-                ? "Start Steam, connect your headset, then use Run the game. A normal start from Steam stays flat unless you set these launch options. They show your folder once the game is found."
-                : "Connect your headset. For Quest 3 at 72 Hz, disable Synchronous Spacewarp in Virtual Desktop.";
+                ? vm.L["GuidedCrisolLaunch"]
+                : vm.L["GuidedMarthaLaunch"];
             MarthaArguments.Text=crisol?CrisolRuntime.SteamLaunchOptions(vm.GameRoot.Length>0?vm.GameRoot:@"C:\Crisol Theater of Idols"):MarthaRuntime.LaunchOptions;
             QuickDescription.Text=martha
-                ? "Install Martha Is Dead VR for Steam with OpenXR stereo, motion controls and a 25% central DLAA region. Hold both sticks to recenter."
-                : kf3 ? "Install Killing Floor 3 VR for Steam with OpenXR stereo, tracked hands, motion controls and manual reloading. Offline solo only. The game's license does not allow mods, so you use it at your own risk."
-                : crisol ? "Install Crisol VR for Steam with OpenXR stereo, tracked hands, motion controls and the in-game VR Settings. Hold both sticks to recenter."
-                : "Install Basic VR with the original textures and audio.";
+                ? vm.L["GuidedMarthaQuick"]
+                : kf3 ? vm.L["GuidedKf3Quick"]
+                : crisol ? vm.L["GuidedCrisolQuick"]
+                : vm.L["GuidedQuickHint"];
         }
         if(page==Page.Custom)
         {
             var extras=vm.Modules.Where(m=>!m.Manifest.Required && !(vm.GameId=="darkness2" && m.Manifest.Id=="darkness-menu")).ToList();
             Extras.ItemsSource=extras;
-            NoExtras.Visibility=Show(extras.Count==0 && vm.GameId!="darkness2");
+            NoExtras.Visibility=Shown(extras.Count==0 && vm.GameId!="darkness2");
         }
         if(page==Page.Zip)
         {
-            FullCard.Visibility=Show(vm.HasFullPackage);
-            FullDetail.Text=vm.IsSingularity?"Basic VR, HD textures, remastered audio and VR HUD.": "Basic VR and available visual add-ons for this game.";
-            Basic.IsChecked=true;
+            FullCard.Visibility=Shown(vm.HasFullPackage);
+            FullDetail.Text=vm.IsSingularity?vm.L["GuidedSingularityFull"]: vm.L["GuidedFullHint"];
             UpdateDownloadLabel();
         }
     }
@@ -139,11 +155,11 @@ public partial class GuidedWindow : Window
     }
     private void ZipMethod_Click(object sender,RoutedEventArgs e)=>Navigate(Page.Zip);
     private void Custom_Click(object sender,RoutedEventArgs e)=>Navigate(Page.Custom);
-    private void UpdateDownloadLabel()=>Download.Content=Full.IsChecked==true?"Download Full Offline ZIP":"Download Basic VR ZIP";
+    private void UpdateDownloadLabel()=>Download.Content=Full.IsChecked==true?vm.L["GuidedDownloadFull"]:vm.L["GuidedDownloadBasic"];
     private void PackageChanged(object sender,RoutedEventArgs e){if(Download!=null)UpdateDownloadLabel();}
     private async void Browse_Click(object sender,RoutedEventArgs e)
     {
-        var dialog=new OpenFolderDialog{Title="Select the game folder"};
+        var dialog=new OpenFolderDialog{Title=vm.L["GuidedPickGame"]};
         if(dialog.ShowDialog(this)==true){vm.GameRoot=dialog.FolderName;await vm.Run(vm.Validate);if(vm.DetectionStatus.Length==0)Feedback.Visibility=Visibility.Visible;}
     }
     private async Task Install(bool basic)
@@ -162,14 +178,14 @@ public partial class GuidedWindow : Window
     private async void Download_Click(object sender,RoutedEventArgs e)
     {
         bool full=Full.IsChecked==true;
-        var dialog=new SaveFileDialog{Title="Save offline ZIP",Filter="ZIP archive|*.zip",FileName=$"{vm.GameId}-VR-{(full?"Full-Offline":"Basic")}.zip"};
+        var dialog=new SaveFileDialog{Title=vm.L["GuidedSaveZip"],Filter=vm.L["GuidedZipFilter"],FileName=$"{vm.GameId}-VR-{(full?"Full-Offline":"Basic")}.zip"};
         if(dialog.ShowDialog(this)!=true)return;
         Feedback.Visibility=Visibility.Visible;
         await vm.Run(ct=>vm.SaveManualZip(dialog.FileName,full,ct));
     }
     private async void Prepare_Click(object sender,RoutedEventArgs e)
     {
-        var dialog=new OpenFolderDialog{Title="Choose a separate output folder for the manual files"};
+        var dialog=new OpenFolderDialog{Title=vm.L["GuidedPickOutput"]};
         if(dialog.ShowDialog(this)!=true)return;
         vm.ExportParent=dialog.FolderName;
         Feedback.Visibility=Visibility.Visible;
@@ -183,6 +199,7 @@ public partial class GuidedWindow : Window
     {
         var advanced=new MainWindow(vm.GameId){Owner=this};
         advanced.ShowDialog();
+        vm.UiLanguage = InstallerLanguage.Load(vm.Home);
         await vm.Run(vm.RefreshGuidedLibrary);
         PopulateLibrary();
         Navigate(Page.Games);

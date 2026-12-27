@@ -44,6 +44,13 @@ public partial class App : Application
             catch(Exception ex){File.WriteAllText(guidedOutput+".failure.txt",ex.ToString());Shutdown(1);}
             return;
         }
+        if(e.Args is ["--ski-smoke",var skiOutput])
+        {
+            ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            try{SkiWindow.Smoke(skiOutput);Shutdown(0);}
+            catch(Exception ex){File.WriteAllText(skiOutput+".failure.txt",ex.ToString());Shutdown(1);}
+            return;
+        }
         if(e.Args is ["--render-smoke",var output])
         {
             ShutdownMode=ShutdownMode.OnExplicitShutdown;

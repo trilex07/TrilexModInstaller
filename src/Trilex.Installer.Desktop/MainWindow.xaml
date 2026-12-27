@@ -13,6 +13,14 @@
    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
     <StackPanel>
      <Border Visibility="{Binding InstallerUpdateVisibility}" Background="#0B3950" BorderBrush="#17BFFF" BorderThickness="1" CornerRadius="4" Padding="14,10" Margin="0,0,0,14"><DockPanel><Button DockPanel.Dock="Right" Content="{Binding L[DownloadUpdate]}" Style="{StaticResource Primary}" Click="InstallerUpdate_Click"/><TextBlock Text="{Binding InstallerUpdateText}" VerticalAlignment="Center" Foreground="#EAF6FF"/></DockPanel></Border>
+     <Button x:Name="SkiCard" Click="Ski_Click" IsEnabled="{Binding NotBusy}" Margin="0,0,0,14" Padding="6" BorderBrush="#17BFFF" AutomationProperties.Name="Ski Jumping TX Preview">
+      <StackPanel Orientation="Horizontal">
+       <Image Source="Assets/SkiJumpingTX.png" Width="56" Height="56" Stretch="Uniform"/>
+       <TextBlock Text="Ski Jumping TX Preview" Margin="16,0" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold"/>
+       <TextBlock Text="{Binding L[SkiKind]}" VerticalAlignment="Center" Foreground="#9BE4FF"/>
+       <TextBlock Text="{Binding L[SkiView]}" Margin="22,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+      </StackPanel>
+     </Button>
      <TextBlock Text="{Binding L[LibraryHint]}" Foreground="{StaticResource Muted}" Margin="0,0,0,14"/>
      <UniformGrid Columns="4" Margin="0,0,-8,12">
       <Button Padding="12" Margin="0,0,8,8" MinHeight="82" Click="Singularity_Click" IsEnabled="{Binding NotBusy}"><StackPanel><TextBlock Text="Singularity VR" FontSize="18" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/><TextBlock Text="{Binding SingularityTile}" FontSize="12" Foreground="#53DCFF" HorizontalAlignment="Center" Margin="0,6,0,0"/></StackPanel></Button>

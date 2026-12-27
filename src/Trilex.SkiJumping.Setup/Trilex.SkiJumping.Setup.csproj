@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>SkiJumpingTX-Setup</AssemblyName>
+    <Product>Ski Jumping TX Setup</Product>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../Trilex.Installer.Desktop/Assets/SkiJumpingTX.ico</ApplicationIcon>
+    <DefineConstants>$(DefineConstants);SKI_ONLY</DefineConstants>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Trilex.Installer.Core/Trilex.Installer.Core.csproj"
+      AdditionalProperties="DebugType=embedded;CustomAfterMicrosoftCommonTargets=$(MSBuildProjectDirectory)/SkiCore.targets;IntermediateOutputPath=obj/SkiOnly/$(Configuration)/;OutputPath=bin/SkiOnly/$(Configuration)/" />
+    <Compile Include="../Trilex.Installer.Desktop/Psvr2ToolkitSetup.cs" Link="Psvr2ToolkitSetup.cs"/>
+    <Compile Include="../Trilex.Installer.Desktop/SkiToolkitSetup.cs" Link="SkiToolkitSetup.cs"/>
+    <EmbeddedResource Include="../../artifacts/psvr2-upstream/PSVR2TK-win64-Windows.zip" LogicalName="Trilex.Psvr2.driver.zip"/>
+    <EmbeddedResource Include="../../artifacts/psvr2-upstream/PSVR2Toolkit.UnitySetup-Windows.zip" LogicalName="Trilex.Psvr2.unitysetup.zip"/>
+    <EmbeddedResource Include="../../artifacts/psvr2-client-runtime/psvr2_toolkit_capi_loader.dll" LogicalName="Trilex.Psvr2.psvr2_toolkit_capi_loader.dll"/>
+    <EmbeddedResource Include="../../LICENSE;../../THIRD-PARTY-NOTICES.md" LogicalName="Trilex.Notices.%(Filename)%(Extension)"/>
+    <Page Include="../Trilex.Installer.Desktop/SkiWindow.xaml" Link="SkiWindow.xaml"/>
+    <Compile Include="../Trilex.Installer.Desktop/SkiWindow.xaml.cs" Link="SkiWindow.xaml.cs"/>
+    <Compile Include="../Trilex.Installer.Desktop/Localization.cs" Link="Localization.cs"/>
+    <Resource Include="../Trilex.Installer.Desktop/Assets/SkiJumpingTX.png" Link="Assets/SkiJumpingTX.png"/>
+    <Resource Include="../Trilex.Installer.Desktop/Assets/SkiJumpingTX.ico" Link="Assets/SkiJumpingTX.ico"/>
+  </ItemGroup>
+</Project>

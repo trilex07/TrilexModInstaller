@@ -6,7 +6,7 @@ using Trilex.Installer.Core;
 
 namespace Trilex.Installer.Desktop;
 
-internal static class Psvr2ToolkitSetup
+internal static partial class Psvr2ToolkitSetup
 {
     private static bool Running(string name)
     {
@@ -98,7 +98,7 @@ internal static class Psvr2ToolkitSetup
         status(T("Loader zapisany. Mody biorą go z " + path + " (" + writes + ").", "Loader saved. Mods load it from " + path + " (" + writes + ")."));
     }
 
-    private static async Task<bool> InstallDriver(HttpClient http, string home, bool polish, bool offline, Action<string> status, CancellationToken ct)
+    private static async Task<bool> InstallDriver(HttpClient http, string home, bool polish, bool offline, Action<string> status, CancellationToken ct, Window? skiOwner = null)
     {
         string T(string pl, string en) => polish ? pl : en;
         var roots = Psvr2Toolkit.Discover(SteamRoots.Discover()).ToList();
@@ -109,7 +109,7 @@ internal static class Psvr2ToolkitSetup
         else
         {
             var dialog = new OpenFolderDialog { Title = T("Wskaż folder PlayStation VR2 App (nie folder gry)", "Select the PlayStation VR2 App folder (not the game folder)") };
-            if (dialog.ShowDialog(Application.Current.MainWindow) != true) return false;
+            if (dialog.ShowDialog(skiOwner ?? Application.Current.MainWindow) != true) return false;
             root = dialog.FolderName;
         }
         if (!Psvr2Toolkit.IsAppRoot(root))
@@ -118,7 +118,7 @@ internal static class Psvr2ToolkitSetup
         {
             ct.ThrowIfCancellationRequested();
             try { RequireIdle(root); break; }
-            catch (IOException e) { if (!Ask(polish, e.Message + T("\n\nSpróbować ponownie?", "\n\nTry again?"))) return false; }
+            catch (IOException e) { if (!Ask(polish, e.Message + T("\n\nSpróbować ponownie?", "\n\nTry again?"), skiOwner)) return false; }
         }
         status(T("Weryfikacja dołączonego PSVR2 Toolkit " + Psvr2Toolkit.Version + "…", "Verifying the included PSVR2 Toolkit " + Psvr2Toolkit.Version + "…"));
         var archive = await PackageAsync(http, Psvr2Toolkit.Driver, "Trilex.Psvr2.driver.zip", Path.Combine(home, "psvr2-toolkit", "cache"), offline, ct);
@@ -129,7 +129,8 @@ internal static class Psvr2ToolkitSetup
             ct.ThrowIfCancellationRequested();
             Psvr2Toolkit.InstallDriver(root, stage, () => RequireIdle(root));
         }, ct);
-        Publish(status, polish);
+        if (skiOwner == null) Publish(status, polish);
+        else Paths.AtomicBytes(Paths.Safe(LocalApp(), Psvr2Toolkit.AppPointer), System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(root)));
         status(T("PSVR2 Toolkit " + Psvr2Toolkit.Version + " zainstalowany. Oryginalny sterownik Sony zachowany.", "PSVR2 Toolkit " + Psvr2Toolkit.Version + " installed. The original Sony driver was kept."));
         return true;
     }
@@ -147,7 +148,7 @@ internal static class Psvr2ToolkitSetup
             : "Mods load PSVR2 Toolkit from " + chosen + ". Paths written: " + bound + ".");
     }
 
-    private static async Task LaunchCalibration(HttpClient http, string home, bool polish, bool offline, Action<string> status, CancellationToken ct)
+    private static async Task<string> PrepareCalibration(HttpClient http, string home, bool polish, bool offline, Action<string> status, CancellationToken ct)
     {
         string T(string pl, string en) => polish ? pl : en;
         status(T("Przygotowanie kalibracji oczu (UnitySetup " + Psvr2Toolkit.CalibrationVersion + ")…", "Preparing eye calibration (UnitySetup " + Psvr2Toolkit.CalibrationVersion + ")…"));
@@ -163,6 +164,19 @@ internal static class Psvr2ToolkitSetup
         }
         if (!File.Exists(exe)) throw new InvalidDataException("Missing PSVR2Toolkit.UnitySetup.exe");
         ct.ThrowIfCancellationRequested();
+        return exe;
+    }
+
+    private static async Task LaunchCalibration(HttpClient http, string home, bool polish, bool offline, Action<string> status, CancellationToken ct)
+    {
+        var exe = await PrepareCalibration(http, home, polish, offline, status, ct);
+        await StartCalibration(exe, polish, status, ct);
+    }
+
+    private static async Task StartCalibration(string exe, bool polish, Action<string> status, CancellationToken ct)
+    {
+        string T(string pl, string en) => polish ? pl : en;
+        var tools = Path.GetDirectoryName(exe)!;
         if (!Running("vrserver"))
         {
             Process.Start(new ProcessStartInfo("steam://rungameid/250820") { UseShellExecute = true });
@@ -206,6 +220,6 @@ internal static class Psvr2ToolkitSetup
     }
 
     private static string LocalApp() => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-    private static bool Ask(bool polish, string text) => MessageBox.Show(Application.Current.MainWindow, text, "PSVR2 Toolkit", MessageBoxButton.YesNo,
+    private static bool Ask(bool polish, string text, Window? owner = null) => MessageBox.Show(owner ?? Application.Current.MainWindow, text, "PSVR2 Toolkit", MessageBoxButton.YesNo,
         MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 }

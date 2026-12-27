@@ -1,10 +1,39 @@
 # Trilex Mod Installer
 
-Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**, **The Darkness II VR**, **Tiny Tina’s Wonderlands VR**, **Everybody’s Gone to the Rapture VR**, **Borderlands 3 VR**, **Borderlands: The Pre-Sequel VR**, **Trepang2 VR** and **Martha Is Dead VR**.
+Free fan-made Windows installer by **Trilex / trilex07** for **Singularity VR**, **The Darkness II VR**, **Tiny Tina’s Wonderlands VR**, **Everybody’s Gone to the Rapture VR**, **Borderlands 3 VR**, **Borderlands: The Pre-Sequel VR**, **Trepang2 VR** **Martha Is Dead VR**, **Crisol: Theater of Idols VR** and **Killing Floor 3 VR**.
 
 **[Download the latest installer for Windows](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip)** · **[VR controls](docs/VR-CONTROLS.md)**
 
 **Support me:** https://www.paypal.me/trilex007
+
+## [Killing Floor 3 VR 0.3.3 preview](https://github.com/trilex07/TrilexModInstaller/releases/tag/installer-1.1.22)
+
+**Steam, offline solo only.** The game license prohibits mods. Use at your own risk, including account risk. For multiplayer, launch the original game from Steam.
+
+1. Close the game and [download Trilex Mod Installer 1.1.22 or later](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/TrilexModInstaller-win-x64.zip). Install or reinstall **Killing Floor 3 VR**.
+2. For optional vest feedback, connect your TactSuit in [bHaptics Player](https://www.bhaptics.com/support/downloads/?type=bhaptics_player). Launch the offline solo mod.
+3. Open **VR Settings → Hands → bHaptics**. Start at **25%**. Health and armor damage trigger pulses on the front and back of the vest, even with controller vibration disabled.
+
+The installer includes the SDK. No separate TrilexVest app is required. Settings, simulated pulses and the connection to bHaptics Player passed local tests. In-game testing with a headset and physical vest is still pending.
+
+## bHaptics TactSuit settings by game
+
+Update the mod through the installer and connect your vest in bHaptics Player. Each game starts at **Off**. Choose **25%, 50%, 75% or 100%** in VR Settings. Close the old TrilexVest app if you used the desktop preview.
+
+| Game | VR menu | Feedback source |
+| --- | --- | --- |
+| Borderlands 3 | Comfort | Health or shield damage |
+| Borderlands: The Pre-Sequel | Comfort | Damage overlay |
+| Tiny Tina's Wonderlands | Hands | Game rumble |
+| Trepang2 | Controls | Health loss |
+| Singularity | Controller / Recenter | Health loss |
+| The Darkness II | Top of VR Settings | Health loss |
+| Crisol: Theater of Idols | VR Settings | Blood loss outside reloads |
+| Martha Is Dead | Controls | Game rumble |
+| Everybody's Gone to the Rapture | Bottom of VR Settings | Memory scenes |
+| Killing Floor 3 | Hands | Health or armor damage |
+
+Pulses do not indicate attack direction. Keep regular feedback enabled for games that use rumble. Those games can also trigger pulses outside combat.
 
 ## Tiny Tina’s Wonderlands VR · Steam and Epic · December 21, 2026
 

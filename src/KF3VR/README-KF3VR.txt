@@ -79,3 +79,8 @@ LIMITS OF THIS PREVIEW
   does not start the game. Wait for a new version of the mod then.
 - Whole missions with the trader and a boss are not confirmed in a headset yet.
 - PS VR2 has been tested in a simulator only.
+
+TACTSUIT (OPTIONAL)
+Connect the vest in bHaptics Player. Open VR Settings > Hands > bHaptics.
+The setting starts at Off. Try 25% first. The vest pulses when health or
+armor drops, independently of controller vibration. Physical testing pending.

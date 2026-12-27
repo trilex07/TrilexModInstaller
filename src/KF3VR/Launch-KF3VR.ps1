@@ -24,7 +24,7 @@ $PlayerFolder = Join-Path $env:LOCALAPPDATA 'KF3VR'
 $Bin = 'Nightfall\Binaries\Win64'
 $GameName = 'NightfallClient-Win64-Shipping'
 $GameSha256 = '223A7B63B3F25333A8E6E010EC94D14AE85D4B710C29F557E8AFCF579B9AD62A' # Steam build 27276566
-$ModFiles = @{ 'kf3vr.dll' = 'version.dll'; 'openxr_loader.dll' = 'openxr_loader.dll' }
+$ModFiles = @{ 'kf3vr.dll' = 'version.dll'; 'openxr_loader.dll' = 'openxr_loader.dll'; 'TrilexVest\bhaptics_library.dll' = 'bhaptics_library.dll' }
 $Browsers = 'chrome', 'msedge', 'firefox', 'brave', 'opera'
 $HangSeconds = 40   # a start that works leaves the title page within 10
 $LeavingSeconds = 20 # Windows can hold a failed game for some seconds to write its report

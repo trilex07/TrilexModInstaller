@@ -50,7 +50,7 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         // library in 1.1.20 and channel 9 Killing Floor 3 in 1.1.21. There was no channel 7.
         // Download these small signed envelopes in parallel.
         var wanted=new List<JsonElement>{canonical};
-        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json", "catalog-c4.signed.json", "catalog-c5.signed.json", "catalog-c6.signed.json", "catalog-c8.signed.json", "catalog-c9.signed.json" })
+        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json", "catalog-c4.signed.json", "catalog-c5.signed.json", "catalog-c6.signed.json", "catalog-c8.signed.json", "catalog-c9.signed.json", "catalog-c10.signed.json" })
         {
             var channel = assets.EnumerateArray().Where(x => x.GetProperty("name").GetString() == channelName).ToList();
             if (channel.Count == 1) wanted.Add(channel[0]);

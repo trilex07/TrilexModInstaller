@@ -12,10 +12,10 @@ $mod = Join-Path $game 'KF3VR'
 $oldLocal = $env:LOCALAPPDATA
 try {
     $bin = Join-Path $game 'Nightfall\Binaries\Win64'
-    foreach ($folder in $mod, "$bin\D3D12", "$game\Engine\Deep", "$game\Nightfall\Content\Paks", "$game\Nightfall\Plugins", "$game\EasyAntiCheat") { $null = [IO.Directory]::CreateDirectory($folder) }
+    foreach ($folder in $mod, "$mod\TrilexVest", "$bin\D3D12", "$game\Engine\Deep", "$game\Nightfall\Content\Paks", "$game\Nightfall\Plugins", "$game\EasyAntiCheat") { $null = [IO.Directory]::CreateDirectory($folder) }
     $files = @{ "$bin\NightfallClient-Win64-Shipping.exe" = 'game'; "$bin\tbb.dll" = 'tbb'; "$bin\version.dll" = 'foreign'; "$bin\D3D12\D3D12Core.dll" = 'core'
         "$game\Engine\Deep\e.bin" = 'engine'; "$game\Nightfall\Content\Paks\a.pak" = 'pak'; "$game\Nightfall\Manifest.txt" = 'manifest'; "$game\start_protected_game.exe" = 'eac'
-        "$mod\kf3vr.dll" = 'mod'; "$mod\openxr_loader.dll" = 'loader'; "$mod\kf3vr_headset_probe.exe" = 'probe'; "$mod\kf3vr_buttons.ini" = 'b' }
+        "$mod\TrilexVest\bhaptics_library.dll" = 'sdk'; "$mod\kf3vr.dll" = 'mod'; "$mod\openxr_loader.dll" = 'loader'; "$mod\kf3vr_headset_probe.exe" = 'probe'; "$mod\kf3vr_buttons.ini" = 'b' }
     foreach ($entry in $files.GetEnumerator()) { [IO.File]::WriteAllText($entry.Key, $entry.Value) }
     [IO.File]::WriteAllText("$mod\kf3vr_settings.ini", "turn = step # x`nfoveation          = off     # off, fixed, gaze`nfoveation_strength = medium`nrender_scale       = 50      # percent`nframe_generation   = auto    # off, auto`n")
     [IO.File]::Copy($source, "$mod\Launch-KF3VR.ps1")
@@ -35,6 +35,7 @@ try {
     $exe = New-Session
     $made = [IO.Path]::GetDirectoryName($exe)
     Check ([IO.File]::ReadAllText($exe) -eq 'game') 'the game is in the session'
+    Check ([IO.File]::ReadAllText("$made\bhaptics_library.dll") -eq 'sdk' -and ![IO.File]::Exists("$bin\bhaptics_library.dll")) 'vest runtime only in the session'
     Check ([IO.File]::ReadAllText("$made\version.dll") -eq 'mod' -and [IO.File]::ReadAllText("$made\openxr_loader.dll") -eq 'loader') 'the mod is in the session, under the name Windows loads'
     Check ([IO.File]::ReadAllText("$made\D3D12\D3D12Core.dll") -eq 'core' -and [IO.File]::ReadAllText("$Session\Engine\Deep\e.bin") -eq 'engine' -and [IO.File]::ReadAllText("$Session\Nightfall\Content\Paks\a.pak") -eq 'pak') 'folders are linked'
     Check (-not [IO.File]::Exists("$Session\start_protected_game.exe") -and -not [IO.Directory]::Exists("$Session\EasyAntiCheat")) 'nothing of Easy Anti-Cheat is in the session'

@@ -5,7 +5,7 @@ internal static class VestRuntime
 {
     static readonly Dictionary<string,string> Roots = new()
     {
-        ["singularity"]="Binaries/", ["darkness2"]="", ["presequel"]="Binaries/Win32/",
+        ["killingfloor3"]="KF3VR/", ["singularity"]="Binaries/", ["darkness2"]="", ["presequel"]="Binaries/Win32/",
         ["borderlands3"]="OakGame/Binaries/Win64/", ["wonderlands"]="OakGame/Binaries/Win64/",
         ["rapture"]="Bin64/", ["trepang2"]="CPPFPS/Binaries/Win64/",
         ["crisol"]="CRToiPrototype/Binaries/Win64/", ["martha"]="MID/Binaries/Win64/"

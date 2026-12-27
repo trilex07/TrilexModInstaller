@@ -27,7 +27,8 @@ public static class MarthaRuntime
             game.Executable != Executable || game.ExeSha256.Count == 0 ||
             game.ExeSha256.Any(h => !PlanBuilder.ValidHash(h)) ||
             game.Modules is not [{ Id: "vr-core", Required: true } core] ||
-            core.Files.Count != Targets.Count || !Targets.SetEquals(core.Files.Select(f => f.Path)) ||
+            !Targets.SetEquals(core.Files.Where(f=>!VestRuntime.Target(f.Path)).Select(f=>f.Path)) ||
+            core.Files.Count != core.Files.Select(f=>f.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() ||
             core.Files.Any(f => Paths.Same(f.Path, Profile)
                 ? f.Kind != "ini" || f.IniValues?.GetValueOrDefault("Simulator/Enabled") != "0"
                 : f.Kind != "copy"))

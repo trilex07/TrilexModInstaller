@@ -57,6 +57,20 @@ await Test("valid signature and independent language selections",()=>Sync(()=>
 }));
 await Test("tampered catalog signature fails",async()=>{using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);using var other=ECDsa.Create(ECCurve.NamedCurves.nistP256);using var http=new HttpClient();await Reject(()=>Sync(()=>new CatalogService(http,key.ExportSubjectPublicKeyInfoPem()).Verify(Envelope(new(1,"bad",DateTimeOffset.UtcNow.AddHours(1),[]),other))));});
 await Test("expired signed catalog fails",async()=>{using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);using var http=new HttpClient();await Reject(()=>Sync(()=>new CatalogService(http,key.ExportSubjectPublicKeyInfoPem()).Verify(Envelope(new(1,"expired",DateTimeOffset.UtcNow.AddSeconds(-1),[]),key))));});
+await Test("TactSuit is a pinned game-specific pair",async()=>{
+    var fixture=Fixture();
+    var core=Package(fixture);
+    var dll=new PackageFile("Binaries/TrilexVest/bhaptics_library.dll","vest.dll","AC556983BF429F7D23B9416111D73070BCCE9806FB3730A5AF1CC2E9A6F49B41","copy","licensed");
+    var notice=new PackageFile("Binaries/TrilexVest/THIRD_PARTY_NOTICES.txt","notice.txt","709A83E9D0CD696EB9030D164EB0BFB0E75E34DB7C3B569DFC8C75AEF578B0D2","copy","licensed");
+    void Check(params PackageFile[] pair)=>PlanBuilder.ValidateManifest(fixture.Game(core with { Files=[..core.Files,..pair] }));
+    Check();
+    Check(dll,notice);
+    await Reject(()=>Sync(()=>Check(dll)));
+    await Reject(()=>Sync(()=>Check(dll with {Sha256=new string('A',64)},notice)));
+    await Reject(()=>Sync(()=>Check(dll with {Path="Bin64/TrilexVest/bhaptics_library.dll"},notice)));
+    await Reject(()=>Sync(()=>Check(dll with {BeforeSha256=dll.Sha256},notice)));
+    await Reject(()=>Sync(()=>Paths.AllowedTarget("TrilexVest/unrelated.dll")));
+});
 await Test("pinned repository and immutable release paths",async()=>
 {
     CatalogService.ValidateReleaseUrl(new("https://github.com/trilex07/TrilexModInstaller/releases/download/v1/a.zip"),"trilex07/TrilexModInstaller");
@@ -1395,7 +1409,7 @@ await Test("Crisol VR: channel 6, exact game build, launcher start, player files
     f.Installer.Uninstall(root,default);
     Assert(paths.All(p=>!File.Exists(At(p)))&&File.Exists(exe)&&File.ReadAllText(profile).Contains("LeftHanded=1"));
 });
-await Test("Killing Floor 3 VR: channel 7, exact game build, launcher start, leftover session and isolation",async()=>
+await Test("Killing Floor 3 VR: channel 9, exact game build, launcher start, leftover session and isolation",async()=>
 {
     var f=Fixture();
     var root=Path.Combine(f.Root,"steamapps","common","Nightfall");
@@ -1573,7 +1587,7 @@ sealed class FakeHttp(byte[] bytes) : HttpMessageHandler
         LastRange=request.Headers.Range?.Ranges.Single().From;var offset=(int)(LastRange??0);var response=new HttpResponseMessage(offset>0?HttpStatusCode.PartialContent:HttpStatusCode.OK){Content=new ByteArrayContent(bytes[offset..])};if(offset>0)response.Content.Headers.ContentRange=new(offset,bytes.Length-1,bytes.Length);return Task.FromResult(response);
     }
 }
-sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3, byte[]? c5=null, byte[]? c6=null, byte[]? c7=null) : HttpMessageHandler
+sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3, byte[]? c5=null, byte[]? c6=null, byte[]? c9=null) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -1593,12 +1607,12 @@ sealed class ReleaseCatalogHttp(byte[] c1, byte[] c2, byte[] c3, byte[]? c5=null
                     new { name = "catalog-c4.signed.json", browser_download_url = repo + "catalog-c4.signed.json" },
                     new { name = c5 is null ? "other.json" : "catalog-c5.signed.json", browser_download_url = repo + "catalog-c5.signed.json" },
                     new { name = c6 is null ? "other6.json" : "catalog-c6.signed.json", browser_download_url = repo + "catalog-c6.signed.json" },
-                    new { name = c7 is null ? "other7.json" : "catalog-c7.signed.json", browser_download_url = repo + "catalog-c7.signed.json" },
+                    new { name = c9 is null ? "other9.json" : "catalog-c9.signed.json", browser_download_url = repo + "catalog-c9.signed.json" },
                 }
             });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(meta, Encoding.UTF8, "application/json") });
         }
-        var payload = url.EndsWith("/catalog-c7.signed.json", StringComparison.Ordinal) ? c7!
+        var payload = url.EndsWith("/catalog-c9.signed.json", StringComparison.Ordinal) ? c9!
             : url.EndsWith("/catalog-c6.signed.json", StringComparison.Ordinal) ? c6!
             : url.EndsWith("/catalog-c5.signed.json", StringComparison.Ordinal) ? c5!
             : url.EndsWith("/catalog-c3.signed.json", StringComparison.Ordinal) || url.EndsWith("/catalog-c4.signed.json", StringComparison.Ordinal) ? c3

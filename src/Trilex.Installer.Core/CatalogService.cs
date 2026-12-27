@@ -46,10 +46,11 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         // Catalog channel 2 (installer 1.1.6+), channel 3 (installer 1.1.8+) and channel 4
         // (installer 1.1.11+): newer catalogs carry targets rejected by older installers; prefer
         // the newest valid channel. Channel 5 adds Martha's private loader in 1.1.15,
-        // channel 6 adds Crisol and its launcher in 1.1.18, channel 7 Killing Floor 3 in 1.1.19.
+        // channel 6 adds Crisol and its launcher in 1.1.18, channel 8 the TactSuit
+        // library in 1.1.20 and channel 9 Killing Floor 3 in 1.1.21. There was no channel 7.
         // Download these small signed envelopes in parallel.
         var wanted=new List<JsonElement>{canonical};
-        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json", "catalog-c4.signed.json", "catalog-c5.signed.json", "catalog-c6.signed.json", "catalog-c7.signed.json" })
+        foreach (var channelName in new[] { "catalog-c2.signed.json", "catalog-c3.signed.json", "catalog-c4.signed.json", "catalog-c5.signed.json", "catalog-c6.signed.json", "catalog-c8.signed.json", "catalog-c9.signed.json" })
         {
             var channel = assets.EnumerateArray().Where(x => x.GetProperty("name").GetString() == channelName).ToList();
             if (channel.Count == 1) wanted.Add(channel[0]);
@@ -131,12 +132,14 @@ public static class PlanBuilder
             throw new InvalidDataException("Invalid Trepang2 manifest");
         foreach(var m in game.Modules)
         {
+            VestRuntime.Validate(game.Id,m);
             if(m.DownloadBytes<0 || m.DownloadBytes >= 2L*1024*1024*1024 || m.ExpandedBytes<0 || m.ExpandedBytes>16L*1024*1024*1024)throw new InvalidDataException("Invalid package size");
             foreach(var f in m.Files)
             {
                 Paths.Safe(Path.GetTempPath(),f.Path);Paths.AllowedTarget(f.Path);
                 LocalSources.Validate(f,Path.GetTempPath());
                 var target=f.Path.Replace('\\','/');
+                if(VestRuntime.Target(target))continue;
                 var darknessTarget=Paths.Same(target,"d3d9.dll")||Paths.Same(target,"Darkness2VR.ini") || Paths.Same(target,"openxr_loader.dll")||Paths.Same(target,"Darkness2VR-diagnostic.ini")||Paths.DarknessAssetTarget(target)||Paths.DarknessTextTarget(target)||DarknessTextureInstall.IsTarget(target);
                 darknessTarget|=DarknessHandsInstall.IsTarget(target);
                 if(DarknessHandsInstall.IsTarget(target)&&(m.Id!="hands-only"||f.Kind!="recipe"||f.Ownership!="local-transform"))throw new InvalidDataException("Darkness II hands require a local reconstruction");

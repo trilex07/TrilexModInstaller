@@ -309,8 +309,8 @@ function Read-Line([hashtable]$Reader, [string]$Line) {
         $Reader.Answered = if ($Reader.Asks -and -not $asks -and $page -eq $Reader.Page) { [Diagnostics.Stopwatch]::StartNew() } else { $null }
         $Reader.Page = $page; $Reader.Asks = $asks; $Reader.Pressed = $null; return
     }
-    # The game lets go of DLSS when it closes. New pictures after that mean a change of the image settings.
-    if ($Line.Contains('NGX release feature')) { $Reader.Closing = $true; return }
+    # The mod says that the game closes, and the game lets go of DLSS then. New pictures after that mean a change of the image settings.
+    if ($Line.Contains('Headset: the game is leaving') -or $Line.Contains('NGX release feature')) { $Reader.Closing = $true; return }
     if ($Line.Contains('FrameTimes ') -or $Line.Contains('RenderPose ')) { $Reader.Closing = $false; return }
     if ($Line -match 'Pad buttons=0x(?!0000)') {
         if ($Reader.Page -eq 'NF_TitleSplashView_WDGT_C' -and -not $Reader.Asks -and $null -eq $Reader.Pressed) { $Reader.Pressed = [Diagnostics.Stopwatch]::StartNew() }

@@ -140,6 +140,7 @@ try {
     Check ((Test-Leaving $reader) -and -not $reader.Closing) 'the answer to it'
     [IO.File]::AppendAllText($log, "[1] NGX release feature=1 after 1035 calls`n[1] NGX release feature=2 after 1035 calls`n"); Read-Log $reader; Check $reader.Closing 'the game closes'
     [IO.File]::AppendAllText($log, "[1] DLSS window off: eye=left`n[1] FrameTimes n=120 us=1`n"); Read-Log $reader; Check (-not $reader.Closing) 'only other image settings'
+    [IO.File]::AppendAllText($log, "[1] Headset: the game is leaving, session closed after 12 ms`n"); Read-Log $reader; Check ($reader.Closing -and $reader.Codes.Count -eq 2) 'the mod says that the game closes'; $reader.Closing = $false
     $LeavingSeconds = 0; Check (-not (Test-Leaving $reader)) 'an answer long ago'; $LeavingSeconds = 20
     [IO.File]::AppendAllText($log, "[1] Armory views: NF_MainMenu, dialogs 1`n[1] Armory views: NF_HUDView, dialogs 0`n"); Read-Log $reader; Check (-not (Test-Leaving $reader)) 'a question before a mission'
     [IO.File]::AppendAllText($log, "[1] Offline guard: BLOCKED, server connection. The mod stays inert.`n[1] GpuCrash: DEVICE LOST`n[1] Headset: code=quit x`n"); Read-Log $reader

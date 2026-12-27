@@ -2,7 +2,8 @@
 
 pack:    MOD is the KF3VR repository with build/stable (the accepted build and its BUILD.json) and the headset probe.
          The launcher, the readme and the notices come from src/KF3VR here.
-catalog: channel 9 = the signed channel 8 catalog plus Killing Floor 3. Channels 1 to 8 stay unchanged for older installers.
+catalog: channel 9 = the signed parent catalog (channel 8 for the first release, then channel 9) with this Killing Floor 3.
+         Channels 1 to 8 stay unchanged for older installers.
 Sign the catalog separately with Installer.Tools. Run from the repository root.
 """
 import argparse
@@ -13,9 +14,9 @@ from pathlib import Path
 import subprocess
 import zipfile
 
-VERSION = "0.3.1-20261227"
-TAG = "installer-1.1.21"
-ARCHIVE = "killingfloor3-vr-core-20261227.zip"
+VERSION = "0.3.2-20261227"
+TAG = "installer-1.1.21-kf3-20261227"
+ARCHIVE = "killingfloor3-vr-core-20261227b.zip"
 GAME = "223a7b63b3f25333a8e6e010ec94d14ae85d4b710c29f557e8afcf579b9ad62a"
 HERE = ("Launch-KF3VR.ps1", "Play-KF3VR.cmd", "README-KF3VR.txt", "LICENSE-OpenXR.txt", "LICENSE-AMD-FidelityFX.txt")
 CONFIG = ("kf3vr_settings.ini", "kf3vr_buttons.ini")
@@ -88,11 +89,12 @@ def pack(args):
 
 
 def catalog(args):
-    subprocess.run([args.tools, "verify", args.channel8, "catalog/trusted-publisher.pem"], check=True)
-    data = json.loads(base64.b64decode(json.loads(args.channel8.read_bytes())["payload"], validate=True))
+    subprocess.run([args.tools, "verify", args.parent, "catalog/trusted-publisher.pem"], check=True)
+    data = json.loads(base64.b64decode(json.loads(args.parent.read_bytes())["payload"], validate=True))
     major, minor, patch = map(int, data["version"].split("."))
     data["version"] = f"{major}.{minor}.{patch + 1}"
     module = json.loads((args.output / "killingfloor3/packed.json").read_bytes())
+    data["games"] = [g for g in data["games"] if g["id"] != "killingfloor3"]
     data["games"].append(dict(id="killingfloor3", name="Killing Floor 3 VR", state="preview", adapter="Kf3GameAdapter", steamAppId="1430190",
                               executable="Nightfall/Binaries/Win64/NightfallClient-Win64-Shipping.exe", exeSha256=[GAME.upper()], modules=[module]))
     save(args.output / "catalog-c9.json", data)
@@ -104,7 +106,7 @@ if __name__ == "__main__":
     parser.add_argument("mode", choices=("pack", "catalog"))
     parser.add_argument("--tools", required=True, type=Path)
     parser.add_argument("--mod", type=Path)
-    parser.add_argument("--channel8", type=Path)
+    parser.add_argument("--parent", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     arguments = parser.parse_args()
     (pack if arguments.mode == "pack" else catalog)(arguments)

@@ -27,6 +27,7 @@ $GameSha256 = '223A7B63B3F25333A8E6E010EC94D14AE85D4B710C29F557E8AFCF579B9AD62A'
 $ModFiles = @{ 'kf3vr.dll' = 'version.dll'; 'openxr_loader.dll' = 'openxr_loader.dll' }
 $Browsers = 'chrome', 'msedge', 'firefox', 'brave', 'opera'
 $HangSeconds = 40   # a start that works leaves the title page within 10
+$LeavingSeconds = 20 # Windows can hold a failed game for some seconds to write its report
 $Restarts = 3       # in a row
 $KeptLogs = 10
 
@@ -256,11 +257,11 @@ function Remove-Session([string]$Path) {
     [IO.Directory]::Delete($Path, $false)
 }
 
-# A program that has just ended can hold a file for a moment.
+# A program that has just ended can hold a file for a moment, and for longer while Windows writes a crash report.
 function Clear-Session {
     for ($i = 0; ; $i++) {
         try { Remove-Session $Session; return $true } catch {
-            if ($i -ge 10) { Say "The folder $Session could not be tidied up: $($_.Exception.Message) The next start does it."; return $false }
+            if ($i -ge 40) { Say "The folder $Session could not be tidied up: $($_.Exception.Message) The next start does it."; return $false }
             Start-Sleep -Milliseconds 500
         }
     }
@@ -298,12 +299,19 @@ function New-Session {
 
 function New-Reader([string]$Path) {
     return @{ Path = $Path; At = 0L; Rest = ''; Decoder = [Text.Encoding]::UTF8.GetDecoder(); Codes = (New-Object Collections.Generic.List[string])
-        Seen = $false; Blocked = $false; Page = ''; Asks = $false; Pressed = $null; Lost = $false }
+        Seen = $false; Blocked = $false; Page = ''; Asks = $false; Answered = $null; Closing = $false; Pressed = $null; Lost = $false }
 }
 
 # Turns one line of the mod's log into a sentence, or into nothing.
 function Read-Line([hashtable]$Reader, [string]$Line) {
-    if ($Line -match 'Armory views: (.*), dialogs (\d+)') { $Reader.Page = $Matches[1]; $Reader.Asks = $Matches[2] -ne '0'; $Reader.Pressed = $null; return }
+    if ($Line -match 'Armory views: (.*), dialogs (\d+)') {
+        $page = $Matches[1]; $asks = $Matches[2] -ne '0'
+        $Reader.Answered = if ($Reader.Asks -and -not $asks -and $page -eq $Reader.Page) { [Diagnostics.Stopwatch]::StartNew() } else { $null }
+        $Reader.Page = $page; $Reader.Asks = $asks; $Reader.Pressed = $null; return
+    }
+    # The game lets go of DLSS when it closes. New pictures after that mean a change of the image settings.
+    if ($Line.Contains('NGX release feature')) { $Reader.Closing = $true; return }
+    if ($Line.Contains('FrameTimes ') -or $Line.Contains('RenderPose ')) { $Reader.Closing = $false; return }
     if ($Line -match 'Pad buttons=0x(?!0000)') {
         if ($Reader.Page -eq 'NF_TitleSplashView_WDGT_C' -and -not $Reader.Asks -and $null -eq $Reader.Pressed) { $Reader.Pressed = [Diagnostics.Stopwatch]::StartNew() }
         return
@@ -347,6 +355,9 @@ function Read-Log([hashtable]$Reader) {
 
 # Some starts stay on "loading profile data" for ever, and only a new start helps.
 function Test-Hang([hashtable]$Reader) { return $null -ne $Reader.Pressed -and $Reader.Pressed.Elapsed.TotalSeconds -gt $HangSeconds }
+
+# A question on the page, or one just answered: most likely the player was leaving the game.
+function Test-Leaving([hashtable]$Reader) { return $Reader.Asks -or ($null -ne $Reader.Answered -and $Reader.Answered.Elapsed.TotalSeconds -lt $LeavingSeconds) }
 
 function Stop-Game($Game) {
     if ($Game.HasExited) { return }
@@ -407,15 +418,16 @@ function Start-Vr([hashtable]$Found, [string]$Kind, [string]$Toolkit) {
             Read-Log $reader
             $code = if ($game.HasExited) { $game.ExitCode } else { 0 }
             $hangs = Test-Hang $reader
-            $crashed = $reader.Lost -or $code -ne 0
+            $crashed = $reader.Lost -or ($code -ne 0 -and -not $reader.Closing) # a game that fails while it closes was left all the same
+            $leaving = Test-Leaving $reader
             $connected = $reader.Codes -contains 'ok'
             $quit = $reader.Codes.Count -and $reader.Codes[-1] -eq 'quit'
-            if ($code -ne 0) { Say ('The game ended with an error (0x{0:X8}).' -f $code) }
+            if ($crashed -and $code -ne 0) { Say ('The game ended with an error (0x{0:X8}).' -f $code) }
             if (-not $reader.Seen) { Say 'The mod did not load, so the game was closed. Repair the mod in Trilex Mod Installer.' }
             elseif (-not $connected -and -not $reader.Blocked) { Say 'The game closed before it reached the headset. Check that Steam is signed in and try again.' }
             if ($clock.Elapsed.TotalSeconds -gt 600) { $failures = 0 }
-            # With a question on the page the player was leaving, and the game can fail on its way out.
-            $again = $connected -and -not $reader.Blocked -and -not $quit -and ($hangs -or ($crashed -and -not $reader.Asks)) -and $failures -lt $Restarts
+            $again = $connected -and -not $reader.Blocked -and -not $quit -and ($hangs -or ($crashed -and -not $leaving)) -and $failures -lt $Restarts
+            if ($connected -and $crashed -and $leaving) { Say 'If you did not leave the game yourself, start it again.' }
             if (-not $again) { if ($connected -and -not $crashed -and -not $hangs -and -not $reader.Blocked) { return 0 } else { return 1 } }
             $failures++
             $why = if ($hangs) { 'The game hangs while it loads the profile.' } else { 'The game has crashed.' }

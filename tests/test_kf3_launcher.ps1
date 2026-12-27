@@ -133,6 +133,15 @@ try {
     Check (Test-Hang $reader) 'a start that hangs after the button'
     [IO.File]::AppendAllText($log, "[1] Armory views: NF_MainMenu, dialogs 0`n"); Read-Log $reader
     Check (-not (Test-Hang $reader)) 'the main menu ends the wait'
+    # Leaving: what the log said when the game failed on its way out on a Quest 3, and what is not leaving.
+    Check (-not (Test-Leaving $reader) -and -not $reader.Closing) 'the main menu is not leaving'
+    [IO.File]::AppendAllText($log, "[1] Armory views: NF_MainMenu, dialogs 1`n"); Read-Log $reader; Check (Test-Leaving $reader) 'the question about leaving'
+    [IO.File]::AppendAllText($log, "[1] Armory views: NF_MainMenu, dialogs 0`n[1] VideoMemory now used=1`n"); Read-Log $reader
+    Check ((Test-Leaving $reader) -and -not $reader.Closing) 'the answer to it'
+    [IO.File]::AppendAllText($log, "[1] NGX release feature=1 after 1035 calls`n[1] NGX release feature=2 after 1035 calls`n"); Read-Log $reader; Check $reader.Closing 'the game closes'
+    [IO.File]::AppendAllText($log, "[1] DLSS window off: eye=left`n[1] FrameTimes n=120 us=1`n"); Read-Log $reader; Check (-not $reader.Closing) 'only other image settings'
+    $LeavingSeconds = 0; Check (-not (Test-Leaving $reader)) 'an answer long ago'; $LeavingSeconds = 20
+    [IO.File]::AppendAllText($log, "[1] Armory views: NF_MainMenu, dialogs 1`n[1] Armory views: NF_HUDView, dialogs 0`n"); Read-Log $reader; Check (-not (Test-Leaving $reader)) 'a question before a mission'
     [IO.File]::AppendAllText($log, "[1] Offline guard: BLOCKED, server connection. The mod stays inert.`n[1] GpuCrash: DEVICE LOST`n[1] Headset: code=quit x`n"); Read-Log $reader
     Check ($reader.Blocked -and $reader.Lost -and $reader.Codes[-1] -eq 'quit' -and ($said -match 'not a clean offline solo game: server connection').Count -eq 1) 'online play, a lost card and leaving'
     "PASS $passed checks of the KF3 VR launcher"

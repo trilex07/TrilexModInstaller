@@ -13,8 +13,8 @@ public sealed record SkiJumpingProgress(string Stage, long Completed, long Total
 
 public static class SkiJumpingTx
 {
-    public const string Version = "1.1.0";
-    public const string ArchiveSha256 = "DE80682FB169D751001DE32CCA6060189D4D3B1FC8988D7C99A0490F1C07EE72";
+    public const string Version = "2.1.1";
+    public const string ArchiveSha256 = "AC2DB2F2684A95433669BA075840FFF333398773920F922F670E0733623BD689";
     public const string LauncherSha256 = "4F51B3D7986879E913E64E9FE411630DF42E74E1D58CD09551F8528EFE4D2C7A";
     public const string BootstrapSha256 = "1E4760C7D9FBA4F14AA430B86CA5611FF7E5AA56FE3A574C6DC994366A0F7664";
     private const string Folder = "SkiJumpingTX-" + Version;
@@ -33,7 +33,7 @@ public static class SkiJumpingTx
         if (!Path.IsPathFullyQualified(parent)) throw new ArgumentException("Choose an absolute installation folder.");
         var current = Path.Combine(Path.GetFullPath(parent), Folder);
         if (Directory.Exists(current)) return current;
-        foreach (var legacy in new[] { "SkiJumpingTX-0.35.3", "SkiJumpingTX-0.35.2" })
+        foreach (var legacy in new[] { "SkiJumpingTX-1.1.0", "SkiJumpingTX-0.35.3", "SkiJumpingTX-0.35.2" })
         {
             var migrated = Path.Combine(Path.GetFullPath(parent), legacy);
             if (!Directory.Exists(migrated)) continue;

@@ -34,11 +34,13 @@ Both sticks pressed                     look straight ahead again
 Right trigger                           fire. Raise the gun to your eye to aim
 Left trigger                            flashlight, with two guns: left gun
 A (Cross)                               jump
-B (Circle)                              dash, held: crouch
+B (Circle)                              next weapon, held: knife
 X (Square)                              magazine out, use. Twice: whole reload.
                                         Held: heal
-Y (Triangle)                            next weapon
-Right grip + B (R1 + Circle)            gadget
+Y (Triangle)                            dash, held: crouch unless reserved for Menu
+Right grip + B (R1 + Circle)            grenade
+Right grip + left trigger (R1 + L2)     gadget when the trigger is free
+Right grip + right stick down           gadget even when the trigger is busy
 Right grip + Menu (R1 + Options)        missions
 
 WITH YOUR HANDS

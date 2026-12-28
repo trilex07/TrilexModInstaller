@@ -110,10 +110,13 @@ try {
     Check ([IO.File]::ReadAllText((Get-SettingsFile 'quest3')) -eq 'mine') 'the player''s settings stay'
 
     # The runtime is chosen for this process, and nothing of a test gets through.
+    $env:KF3VR_RHI_SPREAD = '0'; $env:KF3VR_MASK = 'sim'; $env:KF3VR_RHI_RANK = '1'
     $env:KF3VR_CVARS = 'x'; $env:XR_API_LAYER_PATH = 'x'
     Set-Runtime 'C:\a\steamxr_win64.json'
+    Check ($env:KF3VR_RHI_SPREAD -eq '1' -and $env:KF3VR_RHI_LEAN -eq '1' -and !$env:KF3VR_MASK -and !$env:KF3VR_RHI_RANK) 'SteamVR CPU defaults without experimental flags'
     Check (-not $env:KF3VR_CVARS -and -not $env:XR_API_LAYER_PATH -and $env:XR_RUNTIME_JSON -eq 'C:\a\steamxr_win64.json' -and $env:DISABLE_XR_APILAYER_VIRTUALDESKTOP_OCULUS_COMPATIBILITY -eq '1') 'the environment for SteamVR'
     Set-Runtime 'C:\b\virtualdesktop-openxr.json'
+    Check ($env:KF3VR_RHI_SPREAD -eq '1' -and $env:KF3VR_RHI_LEAN -eq '1') 'Virtual Desktop CPU defaults'
     Check (-not $env:DISABLE_XR_APILAYER_VIRTUALDESKTOP_OCULUS_COMPATIBILITY) 'the environment for Virtual Desktop'
 
     # Easy Anti-Cheat, Steam and a running game are reasons not to start.

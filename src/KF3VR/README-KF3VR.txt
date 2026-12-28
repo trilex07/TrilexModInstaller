@@ -59,6 +59,9 @@ Launch-KF3VR.ps1 -Headset quest3     uses the settings for Quest 3
 Launch-KF3VR.ps1 -Headset psvr2      uses the settings for PS VR2
 Play-KF3VR.cmd -Clarity              uses a separate picture profile
 
+Both launch modes spread periodic settings checks over multiple frames and
+reduce CPU work when finding nearby lights. Normal launch keeps your profile.
+
 Clarity starts with your normal controls. It uses 54% render scale on Quest 3
 and 34% with a wider high-quality region on PS VR2. Both use 15% sharpening.
 Set 72 Hz or 90 Hz respectively in your headset software. These targets were

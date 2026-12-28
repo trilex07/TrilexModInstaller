@@ -146,6 +146,9 @@ function Set-Runtime([string]$Manifest) {
         if ($name -like 'KF3VR_*' -or $name -in 'XR_ENABLE_API_LAYERS', 'XR_API_LAYER_PATH') { [Environment]::SetEnvironmentVariable($name, $null) }
     }
     $env:XR_RUNTIME_JSON = $Manifest
+    # Keep the player's picture settings. Both launch modes use the same CPU path.
+    $env:KF3VR_RHI_SPREAD = '1'
+    $env:KF3VR_RHI_LEAN = '1'
     # Virtual Desktop's layer for other runtimes has no business in SteamVR.
     $layer = if ([IO.Path]::GetFileName($Manifest) -eq 'virtualdesktop-openxr.json') { $null } else { '1' }
     [Environment]::SetEnvironmentVariable('DISABLE_XR_APILAYER_VIRTUALDESKTOP_OCULUS_COMPATIBILITY', $layer)

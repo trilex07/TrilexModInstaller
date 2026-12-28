@@ -10,7 +10,7 @@ internal static class SkiJumpingTxTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             Check(request.RequestUri!.AbsoluteUri ==
-                $"https://github.com/trilex07/TrilexModInstaller/releases/download/installer-1.1.23/SkiJumpingTX-{SkiJumpingTx.Version}-Win64.zip");
+                $"https://github.com/trilex07/TrilexModInstaller/releases/download/ski-tx-{SkiJumpingTx.Version}/SkiJumpingTX-{SkiJumpingTx.Version}-Win64.zip");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(open()) });
         }
     }
@@ -156,6 +156,9 @@ internal static class SkiJumpingTxTests
                 SkiJumpingTx.CreateShortcut(fresh, desktop);
                 Check(Directory.EnumerateFiles(desktop).Single() == Path.Combine(desktop, "Ski Jumping TX.lnk"));
             }
+            var legacy = Path.Combine(fresh, "SkiJumpingTX-0.35.2");
+            Directory.Move(SkiJumpingTx.InstallPath(fresh), legacy);
+            Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == legacy);
             Console.WriteLine($"Verified Ski Jumping TX {SkiJumpingTx.Version} from {zip ?? "GitHub"} SHA-256 {SkiJumpingTx.ArchiveSha256}");
             Paths.AssertNoLinks(fresh);
             Directory.Delete(fresh, true);

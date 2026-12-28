@@ -13,15 +13,15 @@ public sealed record SkiJumpingProgress(string Stage, long Completed, long Total
 
 public static class SkiJumpingTx
 {
-    public const string Version = "0.35.2";
-    public const string ArchiveSha256 = "780E0FA889B15DBB823A5723429406A2FEA1F407AC8771F6F325796665428EB9";
-    public const string LauncherSha256 = "95683B922F7CDFE1FD9FAFAFB01D1FE1DED950E94F932026FA1900C96906F7C5";
+    public const string Version = "0.35.3";
+    public const string ArchiveSha256 = "F9BFF6999CE50777E927749E63ECDD26C28157F846CDDA3020B872461178E2E6";
+    public const string LauncherSha256 = "4F51B3D7986879E913E64E9FE411630DF42E74E1D58CD09551F8528EFE4D2C7A";
     public const string BootstrapSha256 = "1E4760C7D9FBA4F14AA430B86CA5611FF7E5AA56FE3A574C6DC994366A0F7664";
     private const string Folder = "SkiJumpingTX-" + Version;
     private const string Launcher = "Ski Jumping TX.exe";
     private const string Bootstrap = "Windows/Skoki.exe";
     private const long GiB = 1L << 30;
-    private static readonly Uri Asset = new($"https://github.com/trilex07/TrilexModInstaller/releases/download/installer-1.1.23/{Folder}-Win64.zip");
+    private static readonly Uri Asset = new($"https://github.com/trilex07/TrilexModInstaller/releases/download/ski-tx-{Version}/{Folder}-Win64.zip");
     private static string LocalPackage => Path.Combine(AppContext.BaseDirectory, Folder + "-Win64.zip");
     public static bool LocalPackageAvailable => File.Exists(LocalPackage);
 
@@ -31,7 +31,14 @@ public static class SkiJumpingTx
     public static string InstallPath(string parent)
     {
         if (!Path.IsPathFullyQualified(parent)) throw new ArgumentException("Choose an absolute installation folder.");
-        return Path.Combine(Path.GetFullPath(parent), Folder);
+        var current = Path.Combine(Path.GetFullPath(parent), Folder);
+        var migrated = Path.Combine(Path.GetFullPath(parent), "SkiJumpingTX-0.35.2");
+        if (!Directory.Exists(current) && Directory.Exists(migrated))
+        {
+            Paths.AssertNoLinks(migrated);
+            if (Matches(migrated, LauncherSha256, BootstrapSha256)) return migrated;
+        }
+        return current;
     }
 
     private static bool Matches(string root, string launcherHash, string bootstrapHash) =>

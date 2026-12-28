@@ -12,6 +12,7 @@ Exit code 0: played, 1: ended badly, 2: not started, with the reason in one sent
 param(
     [ValidateSet('auto', 'quest3', 'psvr2')][string]$Headset = 'auto', # which starting settings to use, whatever headset is found
     [string]$RuntimeManifest = '',                                     # an OpenXR runtime to use without looking for one
+    [switch]$Clarity,                                                  # separate image preset, preserves the normal profile
     [switch]$CheckOnly,                                                # check the files and look for the headset, start nothing
     [switch]$NoPause                                                   # do not wait for Enter after a problem
 )
@@ -229,11 +230,23 @@ function Find-Headset([hashtable]$Paths, [int]$Seconds) {
 }
 
 # Each headset has a settings file of its own, which the panel in the game changes. The first start writes it, no update replaces it.
-function Get-SettingsFile([string]$Kind) {
-    $path = Join-Path $PlayerFolder "kf3vr_$Kind.ini"
+function Get-SettingsFile([string]$Kind, [bool]$UseClarity = $false) {
+    $base = Join-Path $PlayerFolder "kf3vr_$Kind.ini"
+    $path = if ($UseClarity) { Join-Path $PlayerFolder "kf3vr_${Kind}_clarity.ini" } else { $base }
     if ([IO.File]::Exists($path)) { return $path }
-    $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'kf3vr_settings.ini'))
-    foreach ($entry in $Profiles[$Kind].Settings.GetEnumerator()) {
+    $source = if ($UseClarity -and [IO.File]::Exists($base)) { $base } else { Join-Path $PSScriptRoot 'kf3vr_settings.ini' }
+    $text = [IO.File]::ReadAllText($source)
+    $values = $Profiles[$Kind].Settings.Clone()
+    if ($UseClarity) {
+        $values.resolution = '100'
+        $values.foveation_strength = if ($Kind -eq 'psvr2') { 'weak' } else { 'medium' }
+        $values.anti_aliasing = 'dlaa'
+        $values.dlss_model = 'good'
+        $values.shadows = 'reduced'
+        $values.render_scale = if ($Kind -eq 'psvr2') { '34' } else { '54' }
+        $values.sharpness = '15'
+    }
+    foreach ($entry in $values.GetEnumerator()) {
         $line = [regex]"(?m)^($($entry.Key)\s*=\s*)\S+"
         if ($line.Matches($text).Count -ne 1) { throw "kf3vr_settings.ini has no single line for $($entry.Key)" }
         $text = $line.Replace($text, "`${1}$($entry.Value)")
@@ -391,7 +404,7 @@ function Start-Vr([hashtable]$Found, [string]$Kind, [string]$Toolkit) {
     Set-Runtime $Found.Manifest
     $env:SteamAppId = '1430190'; $env:SteamGameId = '1430190'
     $env:KF3VR_NATIVE_ENABLE = '1'; $env:KF3VR_HEADSET = '1'; $env:KF3VR_LOG_DIR = $folder
-    $env:KF3VR_SETTINGS = Get-SettingsFile $Kind
+    $env:KF3VR_SETTINGS = Get-SettingsFile $Kind $Clarity.IsPresent
     $own = Join-Path $PlayerFolder 'kf3vr_buttons.ini' # a player's own copy goes first and survives updates
     $env:KF3VR_BUTTONS = if ([IO.File]::Exists($own)) { $own } else { Join-Path $PSScriptRoot 'kf3vr_buttons.ini' }
     $env:KF3VR_EYE_MPIX = $Profiles[$Kind].Mpix

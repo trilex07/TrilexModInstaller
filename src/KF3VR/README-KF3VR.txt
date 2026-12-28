@@ -57,6 +57,13 @@ THE START WINDOW CAN DO MORE
 Launch-KF3VR.ps1 -CheckOnly          checks the files and the headset only
 Launch-KF3VR.ps1 -Headset quest3     uses the settings for Quest 3
 Launch-KF3VR.ps1 -Headset psvr2      uses the settings for PS VR2
+Play-KF3VR.cmd -Clarity              uses a separate picture profile
+
+Clarity starts with your normal controls. It uses 54% render scale on Quest 3
+and 34% with a wider high-quality region on PS VR2. Both use 15% sharpening.
+Set 72 Hz or 90 Hz respectively in your headset software. These targets were
+tested in a simulator. Launch without -Clarity to use your usual profile.
+Clarity settings are kept in kf3vr_quest3_clarity.ini or kf3vr_psvr2_clarity.ini.
 
 PS VR2 EXTRAS
 Eye-tracked foveation and the resistance of the triggers need the PSVR2

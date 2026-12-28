@@ -29,14 +29,21 @@ public sealed class CatalogService(HttpClient http, string pinnedPublicKey, stri
         foreach(var game in catalog.Games) PlanBuilder.ValidateManifest(game);
         LastVerifiedEnvelope=envelopeBytes.ToArray();return catalog;
     }
-    public async Task<Catalog> FetchLatestAsync(CancellationToken ct)
+    public async Task<JsonElement> FetchReleaseAssetsAsync(CancellationToken ct)
     {
+        LatestReleaseTag=null;
+        LatestReleasePage=null;
         using var response=await http.GetAsync("https://api.github.com/repos/"+repository+"/releases/latest",HttpCompletionOption.ResponseHeadersRead,ct);response.EnsureSuccessStatusCode();
         await using var input=await response.Content.ReadAsStreamAsync(ct);using var buffer=new MemoryStream();var block=new byte[8192];int count;
         while((count=await input.ReadAsync(block,ct))>0){if(buffer.Length+count>MaximumCatalogBytes)throw new InvalidDataException("Release metadata too large");buffer.Write(block,0,count);}
         using var doc=JsonDocument.Parse(buffer.ToArray());var assets=doc.RootElement.GetProperty("assets");
         LatestReleaseTag=doc.RootElement.TryGetProperty("tag_name",out var tag)?tag.GetString():null;
         LatestReleasePage=doc.RootElement.TryGetProperty("html_url",out var page)&&page.GetString() is string html&&html.StartsWith("https://github.com/"+repository+"/releases/",StringComparison.Ordinal)?html:null;
+        return assets.Clone();
+    }
+    public async Task<Catalog> FetchLatestAsync(CancellationToken ct)
+    {
+        var assets=await FetchReleaseAssetsAsync(ct);
         var canonical=assets.EnumerateArray().Single(x=>x.GetProperty("name").GetString()=="catalog.signed.json");
         async Task<(Catalog Catalog,byte[] Envelope)> ReadAsset(JsonElement asset)
         {

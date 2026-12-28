@@ -12,11 +12,18 @@ public sealed partial class InstallerViewModel
     private Version? availableUpdate;
     public string InstallerVersionLabel => "v" + InstallerVersionText;
     public string UpdateStatus { get => updateStatus; private set { updateStatus = value; Changed(); } }
-    public Visibility UpdateButtonVisibility => availableUpdate is null ? Visibility.Collapsed : Visibility.Visible;
+    public string UpdateButtonLabel => L[availableUpdate is null ? "InstallerCheck" : "GuidedUpdate"];
     internal Version? AvailableUpdate => availableUpdate;
     internal bool UpdateApplied { get; private set; }
 
     // Uses the release tag read together with the online catalog.
+    internal async Task CheckInstaller(CancellationToken ct)
+    {
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        await catalogs.FetchReleaseAssetsAsync(timeout.Token);
+    }
+
     internal void RefreshUpdateStatus()
     {
         var latest = CatalogService.ParseReleaseVersion(catalogs.LatestReleaseTag);
@@ -25,7 +32,7 @@ public sealed partial class InstallerViewModel
             ? latest is null ? "Nie udało się sprawdzić aktualizacji" : availableUpdate is null ? "Wersja aktualna" : $"Dostępna wersja {availableUpdate.ToString(3)}"
             : latest is null ? "Could not check for updates" : availableUpdate is null ? "Up to date" : $"Version {availableUpdate.ToString(3)} is available";
         installerUpdatePage = catalogs.LatestReleasePage;
-        Changed(nameof(UpdateButtonVisibility));
+        Changed(nameof(UpdateButtonLabel));
     }
 
     // Downloads the signed package of the latest release and puts it in place of this EXE.

@@ -30,6 +30,38 @@ internal static class GuidedSmoke
                 using var file = File.Create(Path.Combine(directory,name+".png"));
                 encoder.Save(file);
             }
+            if(Environment.GetEnvironmentVariable("TRILEX_UPDATE_FIXTURE")=="1")
+            {
+                if(string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TRILEX_HOME")))throw new InvalidOperationException();
+                model.UiLanguage="en";
+                model.SelectGame("singularity");
+                window.ShowInstallOptions();
+                var folder=Path.GetFullPath(Path.Combine(directory,"synthetic-game"));
+                Directory.CreateDirectory(folder);
+                var state=new Core.TransactionInstaller(Path.Combine(model.Home,"installations"),new WindowsProcessGuard()).StateDirectory(folder);
+                Directory.CreateDirectory(state);
+                var receipt=new Core.InstallReceipt("trilex-install-v1",folder,"singularity","v17-20261227",new("pl","pl","en",["polish-text","polish-dubbing"]),[],"fixture");
+                var path=Path.Combine(state,"installed.json");
+                Core.Json.Write(path,receipt);
+                model.GameRoot=folder;
+                Render("update-available");
+                if(window.UpdateMod.Visibility!=Visibility.Visible || window.UpdateNow.Visibility!=Visibility.Visible ||
+                   !model.RestoreUpdateChoices() || model.TextLanguage!="pl" || model.VoiceLanguage!="pl" ||
+                   !model.Modules.Any(m=>m.Manifest.Id=="polish-dubbing"&&m.Selected))
+                    throw new InvalidDataException("Update choices or controls missing");
+                model.GameRoot="";
+                Core.Json.Write(path,receipt with {Version=model.ReleasedGames.Single(g=>g.Id=="singularity").Modules.First(m=>m.Required).Version});
+                model.GameRoot=folder;
+                Render("current");
+                if(window.UpdateMod.Visibility!=Visibility.Collapsed || model.RestoreUpdateChoices())throw new InvalidDataException("Current mod offered update");
+                model.GameRoot="";
+                Core.Json.Write(path,receipt with {Version="v999-20261229"});
+                model.GameRoot=folder;
+                window.UpdateLayout();
+                if(window.UpdateMod.Visibility!=Visibility.Collapsed || model.RestoreUpdateChoices())throw new InvalidDataException("Downgrade offered as update");
+                File.Delete(path);
+                return;
+            }
             Render("01-games");
             var games=window.Library.Children.OfType<Button>();
             if(crisolOnly)

@@ -49,7 +49,13 @@ public partial class GuidedWindow : Window
     private async void Update_Click(object sender,RoutedEventArgs e)
     {
         var executable=Environment.ProcessPath;
-        if(executable==null||vm.Busy||vm.AvailableUpdate==null)return;
+        if(executable==null||vm.Busy)return;
+        if(vm.AvailableUpdate==null)
+        {
+            await vm.Run(vm.CheckInstaller);
+            vm.RefreshUpdateStatus();
+            if(vm.AvailableUpdate==null)return;
+        }
         if(MessageBox.Show(this,string.Format(vm.L["GuidedUpdatePrompt"], vm.AvailableUpdate.ToString(3)),
             "Trilex Mod Installer",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         Feedback.Visibility=Visibility.Visible;
@@ -172,6 +178,11 @@ public partial class GuidedWindow : Window
     {
         Feedback.Visibility=Visibility.Visible;
         await vm.Run(_=>{vm.Launch();return Task.CompletedTask;});
+    }
+    private async void ModUpdate_Click(object sender,RoutedEventArgs e)
+    {
+        if(page!=Page.Install || vm.Busy || !vm.RestoreUpdateChoices())return;
+        await Install(false);
     }
     private async void Quick_Click(object sender,RoutedEventArgs e)=>await Install(true);
     private async void InstallCustom_Click(object sender,RoutedEventArgs e)=>await Install(false);

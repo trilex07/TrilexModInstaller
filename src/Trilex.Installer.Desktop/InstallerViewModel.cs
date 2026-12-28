@@ -54,7 +54,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     }
 
     private bool manualExport;
-    public bool ManualExport {get=>manualExport;set{if(Busy||manualExport==value)return;manualExport=value;Invalidate();Changed();Changed(nameof(InstallActionLabel));Changed(nameof(ManualActionVisibility));}}
+    public bool ManualExport {get=>manualExport;set{if(Busy||manualExport==value)return;manualExport=value;Invalidate();RefreshActions();Changed();Changed(nameof(InstallActionLabel));Changed(nameof(ManualActionVisibility));}}
     public Visibility ManualActionVisibility=>ManualExport?Visibility.Visible:Visibility.Collapsed;
     public string ExportParent {get;set;}="";
     public string InstallActionLabel=>L[ManualExport?"ExportAction":"Download"];
@@ -215,8 +215,40 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         if(string.IsNullOrWhiteSpace(path))return null;
         try{return installer.Receipt(path);}catch(Exception e)when(e is ArgumentException or IOException or InvalidDataException or JsonException or UnauthorizedAccessException){return null;}
     }
-    public string PrimaryActionLabel=>L["InstallSelected"];
-    private void RefreshActions(){Changed(nameof(PrimaryActionLabel));Changed(nameof(CanManage));Changed(nameof(CanLaunch));ChangedStartGame();}
+    private static bool OffersUpdate(string installed,string latest)
+    {
+        if(string.Equals(installed,latest,StringComparison.OrdinalIgnoreCase))return false;
+        static Version? Numeric(string value)
+        {
+            var part=value.TrimStart('v','V').Split('-')[0];
+            return Version.TryParse(part.Contains('.')?part:part+".0",out var version)?version:null;
+        }
+        if(Numeric(installed) is {} local && Numeric(latest) is {} remote && local!=remote)
+            return remote>local;
+        var a=installed.Split('-').Last();
+        var b=latest.Split('-').Last();
+        return !(a.Length==8 && b.Length==8 && int.TryParse(a,out var x) && int.TryParse(b,out var y) && x>y);
+    }
+    private InstallReceipt? UpdateReceipt()
+    {
+        if(manualExport || portableKit || !catalog.Games.Any(g=>g.Id==gameId))return null;
+        var receipt=SafeReceipt(root);
+        return receipt?.GameId==gameId && OffersUpdate(receipt.Version,CatalogGameVersion(Game)) ? receipt : null;
+    }
+    public Visibility ModUpdateVisibility=>UpdateReceipt() is null?Visibility.Collapsed:Visibility.Visible;
+    public string ModUpdateLabel=>catalog.Games.Any(g=>g.Id==gameId)?L["UpdateMod"]+" "+V(CatalogGameVersion(Game)):"";
+    public string PrimaryActionLabel=>NeedsRepair?L["ActionRepair"]:UpdateReceipt() is not null?L["UpdateSelected"]:L["InstallSelected"];
+    internal bool RestoreUpdateChoices()
+    {
+        if(UpdateReceipt() is not {} receipt)return false;
+        var c=receipt.Choices;
+        foreach(var m in Modules.Where(m=>m.Selectable))m.Selected=c.SelectedModules.Contains(m.Manifest.Id);
+        TextLanguage=c.TextLanguage;
+        VoiceLanguage=c.VoiceLanguage;
+        HdTextures=gameId=="darkness2" && c.SelectedModules.Contains("hd-textures");
+        return true;
+    }
+    private void RefreshActions(){Changed(nameof(ModUpdateVisibility));Changed(nameof(ModUpdateLabel));Changed(nameof(PrimaryActionLabel));Changed(nameof(CanManage));Changed(nameof(CanLaunch));ChangedStartGame();}
 
     private async Task RefreshLatestCatalog(CancellationToken ct)
     {
@@ -245,6 +277,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         {
             Log("Using local catalog: "+e.Message);
         }
+        RefreshActions();
     }
     public async Task Startup(CancellationToken ct)
     {
@@ -281,7 +314,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
                 var found=await Task.Run(()=>scan.Detect(SteamRoots.Discover(),game).ToList(),ct);
                 var receipt=found.Select(x=>SafeReceipt(x.Root)).FirstOrDefault(r=>r?.GameId==game.Id);
                 tile=found.Count==0?L["TileNoGame"]:receipt is null?L["TileNotInstalled"]+" · "+V(latest):
-                    receipt.Version==latest?"✓ "+V(latest):"⬆ "+V(receipt.Version)+" → "+V(latest);
+                    !OffersUpdate(receipt.Version,latest)?"✓ "+V(receipt.Version):"⬆ "+V(receipt.Version)+" → "+V(latest);
             }
             catch(Exception e)when(e is IOException or UnauthorizedAccessException or InvalidDataException){Log("Library scan "+game.Id+": "+e.Message);tile=V(latest);}
             tiles[game.Id]=tile;

@@ -9,12 +9,12 @@ using System.Security.Cryptography;
 
 namespace Trilex.Installer.Core;
 
-public sealed record SkiJumpingProgress(string Stage, long Completed, long Total);
+public sealed record SkiJumpingProgress(string Stage, long Completed, long Total, bool Radio = false);
 
 public static class SkiJumpingTx
 {
-    public const string Version = "2.1.1";
-    public const string ArchiveSha256 = "AC2DB2F2684A95433669BA075840FFF333398773920F922F670E0733623BD689";
+    public const string Version = "4.5.0";
+    public const string ArchiveSha256 = "67F115BF459902CEAB08864D5B150C8B193106E7DD8D4BBD8FC3976C0C30D059";
     public const string LauncherSha256 = "4F51B3D7986879E913E64E9FE411630DF42E74E1D58CD09551F8528EFE4D2C7A";
     public const string BootstrapSha256 = "1E4760C7D9FBA4F14AA430B86CA5611FF7E5AA56FE3A574C6DC994366A0F7664";
     private const string Folder = "SkiJumpingTX-" + Version;
@@ -23,7 +23,9 @@ public static class SkiJumpingTx
     private const long GiB = 1L << 30;
     private static readonly Uri Asset = new($"https://github.com/trilex07/TrilexModInstaller/releases/download/ski-tx-{Version}/{Folder}-Win64.zip");
     private static string LocalPackage => Path.Combine(AppContext.BaseDirectory, Folder + "-Win64.zip");
-    public static bool LocalPackageAvailable => File.Exists(LocalPackage);
+    internal const string RadioSha256 = "A16C080B9AB547F9E575BF78BC83966519E01449CD709DCB91277B4EA6259C50";
+    private const string RadioFile = Folder + "-TXRadio.zip";
+    public static bool LocalPackageAvailable => File.Exists(LocalPackage) && File.Exists(Path.Combine(AppContext.BaseDirectory, RadioFile));
 
     public static string DefaultParent => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trilex", "Games");
@@ -33,7 +35,7 @@ public static class SkiJumpingTx
         if (!Path.IsPathFullyQualified(parent)) throw new ArgumentException("Choose an absolute installation folder.");
         var current = Path.Combine(Path.GetFullPath(parent), Folder);
         if (Directory.Exists(current)) return current;
-        foreach (var legacy in new[] { "SkiJumpingTX-1.1.0", "SkiJumpingTX-0.35.3", "SkiJumpingTX-0.35.2" })
+        foreach (var legacy in new[] { "SkiJumpingTX-2.1.1", "SkiJumpingTX-1.1.0", "SkiJumpingTX-0.35.3", "SkiJumpingTX-0.35.2" })
         {
             var migrated = Path.Combine(Path.GetFullPath(parent), legacy);
             if (!Directory.Exists(migrated)) continue;
@@ -132,7 +134,7 @@ public static class SkiJumpingTx
             try
             {
                 await InstallCoreAsync(parent, progress, token, http, ArchiveSha256, LauncherSha256, BootstrapSha256,
-                    localOnly || LocalPackageAvailable ? LocalPackage : null);
+                    localOnly || LocalPackageAvailable ? LocalPackage : null, RadioSha256);
             }
             catch (OperationCanceledException e) when (!token.IsCancellationRequested)
             { throw new IOException("The download timed out. Check your connection and try again.", e); }
@@ -144,7 +146,7 @@ public static class SkiJumpingTx
 
     internal static async Task InstallCoreAsync(string parent, IProgress<SkiJumpingProgress>? progress,
         CancellationToken token, HttpClient http, string archiveHash, string launcherHash, string bootstrapHash,
-        string? localPackage = null)
+        string? localPackage = null, string? radioHash = null)
     {
         token.ThrowIfCancellationRequested();
         var destination = InstallPath(parent);
@@ -158,20 +160,29 @@ public static class SkiJumpingTx
         {
             var game = Path.Combine(staging, Folder);
             var buffer = new byte[256 * 1024];
-            // Hold the same handle through verification and extraction. Never modify the local package.
-            if (localPackage != null) Paths.AssertNoLinks(localPackage);
-            using (var zipFile = localPackage != null
-                ? new FileStream(localPackage, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous)
-                : new FileStream(Path.Combine(staging, "game.zip"), FileMode.CreateNew,
-                    FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.Asynchronous | FileOptions.DeleteOnClose))
+            async Task Unpack(Uri url, string hash, string? file, IProgress<SkiJumpingProgress>? status)
             {
-                if (localPackage != null)
-                    await VerifyAsync(zipFile, zipFile.Length, null, archiveHash, buffer, progress, token);
-                else
-                    await DownloadAsync(http, zipFile, archiveHash, buffer, progress, token);
-                zipFile.Position = 0;
-                using var archive = new ZipArchive(zipFile, ZipArchiveMode.Read, true);
-                await ExtractAsync(archive, game, buffer, progress, token);
+                // Hold the same handle through verification and extraction. Never modify the local package.
+                if (file != null) Paths.AssertNoLinks(file);
+                using (var zipFile = file != null
+                    ? new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous)
+                    : new FileStream(Path.Combine(staging, "game.zip"), FileMode.CreateNew,
+                        FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.Asynchronous | FileOptions.DeleteOnClose))
+                {
+                    if (file != null)
+                        await VerifyAsync(zipFile, zipFile.Length, null, hash, buffer, status, token);
+                    else
+                        await DownloadAsync(http, url, zipFile, hash, buffer, status, token);
+                    zipFile.Position = 0;
+                    using var archive = new ZipArchive(zipFile, ZipArchiveMode.Read, true);
+                    await ExtractAsync(archive, game, buffer, status, token);
+                }
+            }
+            await Unpack(Asset, archiveHash, localPackage, progress);
+            if (radioHash != null)
+            {
+                var radio = localPackage == null ? null : Path.Combine(Path.GetDirectoryName(localPackage)!, RadioFile);
+                await Unpack(new Uri(Asset, RadioFile), radioHash, radio, progress == null ? null : new RadioProgress(progress));
             }
             if (!Matches(game, launcherHash, bootstrapHash)) throw new InvalidDataException("Game executable verification failed.");
             token.ThrowIfCancellationRequested();
@@ -185,10 +196,15 @@ public static class SkiJumpingTx
         }
     }
 
-    private static async Task DownloadAsync(HttpClient http, Stream output, string expected, byte[] buffer,
+    private sealed class RadioProgress(IProgress<SkiJumpingProgress> sink) : IProgress<SkiJumpingProgress>
+    {
+        public void Report(SkiJumpingProgress item) => sink.Report(item with { Radio = true });
+    }
+
+    private static async Task DownloadAsync(HttpClient http, Uri url, Stream output, string expected, byte[] buffer,
         IProgress<SkiJumpingProgress>? progress, CancellationToken token)
     {
-        using var response = await ReleaseTransport.SendAsync(http, Asset, 0, token);
+        using var response = await ReleaseTransport.SendAsync(http, url, 0, token);
         response.EnsureSuccessStatusCode();
         long length = response.Content.Headers.ContentLength ?? 0;
         if (response.Content.Headers.ContentType?.MediaType == "text/html")

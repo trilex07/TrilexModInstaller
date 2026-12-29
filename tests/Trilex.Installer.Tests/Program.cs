@@ -18,6 +18,7 @@ async Task Test(string name,Func<Task> body)
     try{await body();results.Add(new{name,status="PASS"});Console.WriteLine("PASS "+name);}
     catch(Exception e){failed++;results.Add(new{name,status="FAIL",error=e.ToString()});Console.WriteLine("FAIL "+name+": "+e);}
 }
+await Test("Ski Jumping TX VC++ x64",()=>SkiVisualCppTests.Run(testRoot));
 await Test("Ski Jumping TX",()=>SkiJumpingTxTests.Run(testRoot));
 if(args is ["--ski-only"]){Environment.ExitCode=failed;return;}
 Task Sync(Action a){a();return Task.CompletedTask;}

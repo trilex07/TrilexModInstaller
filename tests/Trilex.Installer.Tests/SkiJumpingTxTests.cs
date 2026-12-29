@@ -145,7 +145,8 @@ internal static class SkiJumpingTxTests
             using var http = zip == null ? CatalogService.CreateHttpClient() :
                 new HttpClient(new FixtureHandler(() => throw new Exception("Local ZIP attempted network access")));
             await SkiJumpingTx.InstallCoreAsync(fresh, null, default, http,
-                SkiJumpingTx.ArchiveSha256, SkiJumpingTx.LauncherSha256, SkiJumpingTx.BootstrapSha256, zip);
+                SkiJumpingTx.ArchiveSha256, SkiJumpingTx.LauncherSha256, SkiJumpingTx.BootstrapSha256, zip, SkiJumpingTx.RadioSha256);
+            Check(File.Exists(Path.Combine(SkiJumpingTx.InstallPath(fresh), "Windows/Skoki/Content/Music/Radio450.pcm")));
             Check(SkiJumpingTx.IsInstalled(fresh));
             Check(Directory.EnumerateFileSystemEntries(fresh).Single() == SkiJumpingTx.InstallPath(fresh));
             if (OperatingSystem.IsWindows())
@@ -156,6 +157,9 @@ internal static class SkiJumpingTxTests
                 SkiJumpingTx.CreateShortcut(fresh, desktop);
                 Check(Directory.EnumerateFiles(desktop).Single() == Path.Combine(desktop, "Ski Jumping TX.lnk"));
             }
+            var prior = Path.Combine(fresh, "SkiJumpingTX-2.1.1");
+            Directory.Move(SkiJumpingTx.InstallPath(fresh), prior);
+            Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == prior);
             var recent = Path.Combine(fresh, "SkiJumpingTX-1.1.0");
             Directory.Move(SkiJumpingTx.InstallPath(fresh), recent);
             Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == recent);

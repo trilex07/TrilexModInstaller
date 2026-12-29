@@ -134,11 +134,49 @@ public partial class SkiWindow : Window
             "local" => "SkiCheckingZip",
             _ => "SkiDownload"
         }];
+        if (progress.Radio) stage = "TX Radio · " + stage;
         var mb = progress.Completed / 1048576d;
         Meter.IsIndeterminate = progress.Total <= 0;
         if (progress.Total <= 0) { Status.Text = $"{stage}   {mb:N1} MiB"; return; }
         Meter.Value = Math.Clamp(100d * progress.Completed / progress.Total, 0, 100);
         Status.Text = $"{stage}   {Meter.Value:N0}%   ·   {mb:N1} / {progress.Total / 1048576d:N1} MiB";
+    }
+
+    private async Task<string?> CheckRuntimeAsync(CancellationToken token)
+    {
+        const string title = "Ski Jumping TX · Microsoft Visual C++ x64";
+        SkiVisualCpp.Stage? stage = null;
+        string message;
+        try
+        {
+            var result = await SkiVisualCpp.EnsureAsync(offline,
+                () => MessageBox.Show(this, labels["SkiVcAsk"] + "\n\n" + WindowsPrerequisites.VisualCppX64Url,
+                    title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
+                current =>
+                {
+                    stage = current;
+                    Status.Text = labels["SkiVc" + current];
+                    Stop.IsEnabled = current != SkiVisualCpp.Stage.Install;
+                }, token);
+            if (result.Status == SkiVisualCpp.Result.Ready) return null;
+            if (result.Status == SkiVisualCpp.Result.Declined) return labels["SkiCancelled"];
+            message = labels["SkiVc" + result.Status];
+            if (result.Status == SkiVisualCpp.Result.Failed) message += " " + result.ExitCode;
+            if (result.Status == SkiVisualCpp.Result.Offline) message += "\n" + WindowsPrerequisites.VisualCppX64Url;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            message = labels[stage switch
+            {
+                SkiVisualCpp.Stage.Download => "SkiVcDownloadError",
+                SkiVisualCpp.Stage.Verify => "SkiVcInvalidPackage",
+                SkiVisualCpp.Stage.Install => "SkiVcInstallError",
+                _ => "SkiVcMissing"
+            }] + "\n" + ex.Message;
+        }
+        MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Information);
+        return message.Split('\n')[0];
     }
 
     private async void Install_Click(object sender, RoutedEventArgs e)
@@ -160,6 +198,10 @@ public partial class SkiWindow : Window
         string? failure = null;
         try
         {
+            failure = await CheckRuntimeAsync(request.Token);
+            if (failure != null) return;
+            request.Token.ThrowIfCancellationRequested();
+            SetBusy(true);
             await SkiJumpingTx.InstallAsync(parent, progress, request.Token, localOnly: offline || useLocalZip);
             if (Shortcut.IsChecked == true)
             {
@@ -287,6 +329,10 @@ public partial class SkiWindow : Window
             foreach (var language in new[] { "en", "pl" })
             {
                 panel.SetLanguage(language);
+                foreach (var key in new[] { "Ask", "Offline", "Download", "Verify", "Install", "InvalidPackage",
+                    "UacCancelled", "Restart", "Missing", "Failed", "DownloadError", "InstallError" })
+                    if (panel.labels["SkiVc" + key] == "SkiVc" + key)
+                        throw new InvalidDataException("Missing runtime message: " + key);
                 Render("ski-" + language);
                 if (panel.InstallToolkit.Content?.ToString() != panel.labels["SkiToolkit"] ||
                     panel.Calibrate.Content?.ToString() != panel.labels["SkiCalibrate"] ||

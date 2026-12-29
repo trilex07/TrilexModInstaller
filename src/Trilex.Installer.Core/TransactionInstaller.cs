@@ -39,7 +39,35 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
         if(journal.PreviousReceipt is null){if(File.Exists(installed))File.Delete(installed);}else Json.Write(installed,journal.PreviousReceipt);
         Json.Write(path,journal with {Phase="committed"});
     }
-    public async Task<InstallReceipt> InstallAsync(InstallPlan plan,Dictionary<string,string> archives,IProgress<ProgressInfo>? progress,CancellationToken ct,Action<int>? faultInjection=null,bool repair=false,Func<ReconstructionWarning,bool>? confirmMismatch=null)
+    // The download pass is only a hint. Recheck ownership and bytes inside
+    // the transaction after recovery. No cached timestamps or module versions.
+    private static bool Reusable(InstallPlan plan,PackageFile file,OwnedFile? old,string? live)
+    {
+        if(old is null || old.Kind!=file.Kind || live is null || file.Kind is not ("recipe" or "copy")
+           || file.SystemSource is not null || file.UseCurrentSystemVersion
+           || DarknessPlayerSettings.Owns(plan.GameId,file.Path)
+           || (plan.GameId=="darkness2" && Paths.Same(file.Path,"Darkness2VR.ini")))return false;
+        return Paths.Same(old.InstalledHash,live)&&Paths.Same(live,file.Sha256);
+    }
+    public HashSet<string> ReusableModules(InstallPlan plan,CancellationToken ct)
+    {
+        var result=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var previous=Receipt(plan.Root);
+        if(previous is null || previous.GameId!=plan.GameId || NeedsRecovery(plan.Root))return result;
+        var owned=previous.Files.ToDictionary(f=>f.Path,StringComparer.OrdinalIgnoreCase);
+        foreach(var m in plan.Modules)
+        {
+            if(m.Files.Count==0 || !m.Files.All(f=>{
+                ct.ThrowIfCancellationRequested();Paths.AllowedTarget(f.Path);
+                if(!owned.TryGetValue(f.Path,out var old))return false;
+                if(f.Kind=="ini")return old.Kind=="ini";
+                return Reusable(plan,f,old,Paths.HashOrNull(Paths.Safe(plan.Root,f.Path)));
+            }))continue;
+            result.Add(m.Id);
+        }
+        return result;
+    }
+    public async Task<InstallReceipt> InstallAsync(InstallPlan plan,Dictionary<string,string> archives,IProgress<ProgressInfo>? progress,CancellationToken ct,Action<int>? faultInjection=null,bool repair=false,Func<ReconstructionWarning,bool>? confirmMismatch=null,bool incremental=false)
     {
         // Caller constructs this plan through signed catalog validation; repeat ownership, game and package checks here.
         processes.RequireIdle(plan.Root);Paths.AssertNoLinks(plan.Root);
@@ -48,21 +76,33 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
         if(plan.Modules.Any(x=>x.State!="stable" || !PlanBuilder.HasDistributionReview(x)))throw new InvalidDataException("Only explicitly reviewed stable modules can install");
         var state=StateDirectory(plan.Root);using var gate=Lock(state);RecoverLocked(plan.Root,state);
         var previous=Receipt(plan.Root);if(previous is not null && previous.GameId!=plan.GameId)throw new IOException("Adapter ownership mismatch");
+        incremental=incremental&&!repair&&previous is not null;
+        var prior=previous?.Files.ToDictionary(f=>f.Path,StringComparer.OrdinalIgnoreCase);
         var id=Guid.NewGuid().ToString("N");var txn=Path.Combine(state,"transactions",id);Directory.CreateDirectory(txn);
-        var existingBytes=plan.Modules.SelectMany(m=>m.Files).Select(f=>f.Path).Concat(previous?.Files.Select(f=>f.Path)??[]).Distinct(StringComparer.OrdinalIgnoreCase).Sum(p=>{var target=Paths.Safe(plan.Root,p);return File.Exists(target)?new FileInfo(target).Length:0;});
+        // Do not reserve scratch and rollback space for verified, omitted payloads.
+        var stagedModules=plan.Modules.Where(m=>!incremental||archives.ContainsKey(m.Id)).ToList();
+        var stagedBytes=stagedModules.Sum(m=>m.ExpandedBytes);
+        var omitted=plan.Modules.Where(m=>incremental&&!archives.ContainsKey(m.Id)).SelectMany(m=>m.Files)
+            .Where(f=>f.Kind!="ini").Select(f=>f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var existingBytes=plan.Modules.SelectMany(m=>m.Files).Select(f=>f.Path).Concat(previous?.Files.Select(f=>f.Path)??[]).Where(p=>!omitted.Contains(p)).Distinct(StringComparer.OrdinalIgnoreCase).Sum(p=>{var target=Paths.Safe(plan.Root,p);return File.Exists(target)?new FileInfo(target).Length:0;});
         var budgets=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);
         void Reserve(string folder,long bytes){var drive=Path.GetPathRoot(Path.GetFullPath(folder))!;budgets[drive]=checked(budgets.GetValueOrDefault(drive)+bytes+16*1024*1024);}
-        var decodedBytes=plan.Modules.Sum(m=>m.Files.Where(f=>f.SourceCodec is not null).GroupBy(f=>f.DecodedSha256).Sum(g=>g.Max(f=>f.DecodedBytes??0)));
-        Reserve(plan.Root,checked(plan.ExpandedBytes+existingBytes));Reserve(state,checked(plan.ExpandedBytes*2+existingBytes*3+decodedBytes+plan.Modules.Count*64L*1024*1024));
+        var decodedBytes=stagedModules.Sum(m=>m.Files.Where(f=>f.SourceCodec is not null).GroupBy(f=>f.DecodedSha256).Sum(g=>g.Max(f=>f.DecodedBytes??0)));
+        Reserve(plan.Root,checked(stagedBytes+existingBytes));Reserve(state,checked(stagedBytes*2+existingBytes*3+decodedBytes+stagedModules.Count*64L*1024*1024));
         foreach(var (drive,bytes) in budgets)if(new DriveInfo(drive).AvailableFreeSpace<bytes)throw new IOException("Insufficient staging/backup space on "+drive);
         var files=new Dictionary<string,(PackageFile File,string Stage)>(StringComparer.OrdinalIgnoreCase);
         var extracted=0;
         foreach(var module in plan.Modules)
         {
             ct.ThrowIfCancellationRequested();
-            if(!archives.TryGetValue(module.Id,out var archive))throw new FileNotFoundException("Package missing: "+module.Id);
-            progress?.Report(new("Extract",module.Id,extracted,plan.Modules.Count));
-            var stage=Paths.Safe(txn,"packages/"+module.Id);PackageExtractor.Extract(archive,stage,module);
+            var stage=Paths.Safe(txn,"packages/"+module.Id);
+            if(archives.TryGetValue(module.Id,out var archive))
+            {
+                progress?.Report(new("Extract",module.Id,extracted,plan.Modules.Count));
+                PackageExtractor.Extract(archive,stage,module);
+            }
+            else if(!incremental || module.Files.Count==0)throw new FileNotFoundException("Package missing: "+module.Id);
+            else stage="";
             foreach(var file in module.Files)
             {
                 if(files.TryGetValue(file.Path,out var existing))
@@ -74,14 +114,23 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
                 }
                 else files.Add(file.Path,(file,stage));
             }
-            progress?.Report(new("Extract",module.Id,++extracted,plan.Modules.Count));
+            progress?.Report(new(stage.Length==0?"Reuse":"Extract",module.Id,++extracted,plan.Modules.Count));
         }
         var edits=new List<(string Path,string? Staged)>();var ownership=new List<OwnedFile>();var warnings=new List<ReconstructionWarning>();
+        int processed=0;
         foreach(var (path,(file,stage)) in files)
         {
-            progress?.Report(new("Prepare",path,edits.Count,files.Count));
+            ++processed;
             ct.ThrowIfCancellationRequested();Paths.AllowedTarget(path);var target=Paths.Safe(plan.Root,path);var live=Paths.HashOrNull(target);
-            var old=previous?.Files.SingleOrDefault(x=>Paths.Same(x.Path,path));
+            var old=prior?.GetValueOrDefault(path);
+            if(incremental&&Reusable(plan,file,old,live))
+            {
+                ownership.Add(old!);
+                if(processed%32==0||processed==files.Count)progress?.Report(new("Reuse",path,processed,files.Count));
+                continue;
+            }
+            if(stage.Length==0 && (file.Kind!="ini" || old?.Kind!="ini"))throw new IOException("Package required after local changes. Retry update: "+path);
+            progress?.Report(new("Prepare",path,processed-1,files.Count));
             var original=old is not null?old.OriginalHash:live;var originalBackup=old?.Backup??("originals/"+id+"/"+path);
             if(old is null && live is not null && file.Kind!="ini" && !Paths.Same(live,file.BeforeSha256) && !Paths.Same(live,file.Sha256))throw new IOException("Unowned file conflict: "+path);
             if(!repair && old is not null && file.Kind!="ini" && !DarknessPlayerSettings.Owns(plan.GameId,path) && !Paths.Same(live,old.InstalledHash) && live is not null && !Paths.Same(live,old.OriginalHash))throw new IOException("Modified installed file: "+path+"; use Repair explicitly");
@@ -141,12 +190,23 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
             var after=Paths.Hash(prepared);
             if(file.Kind=="recipe"&&!Paths.Same(after,file.Sha256)&&!warnings.Any(w=>Paths.Same(w.Path,path)&&Paths.Same(w.ActualSha256,after)))throw new InvalidDataException("Reconstructed file changed after approval: "+path);
             var pristine=old is null || old.CanRestoreWhole&&(rebuiltProfile||Paths.Same(live,old.InstalledHash));
-            ownership.Add(new(path,original,originalBackup,after,file.Kind,installedIni,originalIni,pristine));edits.Add((path,prepared));
-            progress?.Report(new("Prepare",path,edits.Count,files.Count));
+            ownership.Add(new(path,original,originalBackup,after,file.Kind,installedIni,originalIni,pristine));
+            if(!incremental||!Paths.Same(live,after))edits.Add((path,prepared));
+            progress?.Report(new("Prepare",path,processed,files.Count));
         }
         // Deselecting a package restores the user's originals, rather than leaving orphaned files.
         if(previous is not null)foreach(var old in previous.Files.Where(x=>!files.ContainsKey(x.Path)&&!LeaveInPlace(plan.Root,x)))edits.Add((old.Path,RestoreSource(plan.Root,state,old,txn)));
         var receipt=new InstallReceipt("trilex-install-v1",Path.GetFullPath(plan.Root),plan.GameId,plan.Version,plan.Choices,ownership,id,warnings.Count==0?null:warnings,plan.ExecutableConsent);
+        ct.ThrowIfCancellationRequested();
+        if(incremental){
+            var writing=edits.Select(e=>e.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach(var retained in ownership.Where(o=>!writing.Contains(o.Path))){
+                ct.ThrowIfCancellationRequested();
+                if(!Paths.Same(Paths.HashOrNull(Paths.Safe(plan.Root,retained.Path)),retained.InstalledHash))
+                    throw new IOException("Retained file changed during preparation: "+retained.Path);
+            }
+        }
+        if(incremental)progress?.Report(new("Delta",$"{edits.Count} writes / {files.Count} targets",0,edits.Count));
         Apply(plan.Root,state,edits,previous,receipt,id,progress,ct,faultInjection);
         await Task.CompletedTask;return receipt;
     }

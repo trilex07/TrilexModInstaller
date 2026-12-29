@@ -31,6 +31,39 @@ ModuleManifest Package(TestFixture f,string suffix="v1",string content="MOD-AUTH
     return new("vr-core",new(){{"en","VR Core"},{"pl","VR Core"}},suffix,"stable",true,[],new FileInfo(archive).Length,"https://github.com/trilex07/TrilexModInstaller/releases/download/test/"+suffix+".zip",Paths.Hash(archive),4096,true,"Synthetic newly authored fixture",[new("Binaries/trilex-test.dll","data/mod.bin",Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content))),"copy","mod-authored"),new("Binaries/SingularityVR.ini","","","ini","mod-authored",IniValues:new(){{"Input/Test","1"}})],"");
 }
 Dictionary<string,string> Archives(TestFixture f,ModuleManifest m)=>new(){{m.Id,Path.Combine(f.Root,m.Version+".zip")}};
+await Test("Incremental install skips owned payloads and preserves user edits without any archive",async()=>
+{
+    var f=Fixture();var m=Package(f);var plan=f.Plan(m);
+    var first=await f.Installer.InstallAsync(plan,Archives(f,m),null,default);
+    var dll=Paths.Safe(f.Root,m.Files[0].Path);
+    var ini=Paths.Safe(f.Root,m.Files[1].Path);
+    var stamp=File.GetLastWriteTimeUtc(dll);
+    File.AppendAllText(ini,"\n[Player]\nCustom=42\n");
+    Assert(f.Installer.ReusableModules(plan,default).SetEquals([m.Id]));
+    var writes=0;
+    var updated=await f.Installer.InstallAsync(plan with{Version="v2"},new(),null,default,_=>writes++,incremental:true);
+    Assert(updated.Version=="v2"&&File.GetLastWriteTimeUtc(dll)==stamp&&writes<=1);
+    Assert(File.ReadAllText(ini).Contains("Custom=42"));
+    Assert(updated.Files[0].Backup==first.Files[0].Backup);
+    File.AppendAllText(dll,"external");
+    Assert(!f.Installer.ReusableModules(plan,default).Contains(m.Id));
+    await Reject(()=>f.Installer.InstallAsync(plan,new(),null,default,incremental:true));
+    Assert(File.ReadAllText(dll).EndsWith("external")&&f.Installer.Receipt(f.Root)?.Version=="v2");
+});
+await Test("Incremental changed archive needs download, rollback and uninstall still work",async()=>
+{
+    var f=Fixture();var m=Package(f);var plan=f.Plan(m);
+    await f.Installer.InstallAsync(plan,Archives(f,m),null,default);
+    var n=Package(f,"v2","MOD-UPDATE");var next=f.Plan(n);
+    Assert(f.Installer.ReusableModules(next,default).Count==0);
+    await Reject(()=>f.Installer.InstallAsync(next,new(),null,default,incremental:true));
+    await Reject(()=>f.Installer.InstallAsync(next,Archives(f,n),null,default,_=>throw new IOException("test interruption"),incremental:true));
+    Assert(f.Installer.Verify(f.Root).Count==0&&f.Installer.Receipt(f.Root)?.Version==plan.Version);
+    await f.Installer.InstallAsync(next,Archives(f,n),null,default,incremental:true);
+    Assert(File.ReadAllText(Paths.Safe(f.Root,n.Files[0].Path))=="MOD-UPDATE");
+    f.Installer.Uninstall(f.Root,default);
+    Assert(!File.Exists(Paths.Safe(f.Root,n.Files[0].Path)));
+});
 ModuleManifest MismatchPackage(TestFixture f,bool second=false)
 {
     var module=Package(f);var recipes=new List<PackageFile>();

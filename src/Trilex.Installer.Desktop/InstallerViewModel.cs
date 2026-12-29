@@ -236,6 +236,13 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         return receipt?.GameId==gameId && OffersUpdate(receipt.Version,CatalogGameVersion(Game)) ? receipt : null;
     }
     public Visibility ModUpdateVisibility=>UpdateReceipt() is null?Visibility.Collapsed:Visibility.Visible;
+    public string ModVersionStatus {
+        get {
+            if(manualExport||portableKit||!catalog.Games.Any(g=>g.Id==gameId)||SafeReceipt(root) is not {} receipt||receipt.GameId!=gameId||UpdateReceipt()!=null)return "";
+            if(needsRepair)return ui=="pl"?"Wymagana naprawa":"Repair required";
+            return (ui=="pl"?"Mod aktualny · ":"Mod up to date · ")+V(receipt.Version);
+        }
+    }
     public string ModUpdateLabel=>catalog.Games.Any(g=>g.Id==gameId)?L["UpdateMod"]+" "+V(CatalogGameVersion(Game)):"";
     public string PrimaryActionLabel=>NeedsRepair?L["ActionRepair"]:UpdateReceipt() is not null?L["UpdateSelected"]:L["InstallSelected"];
     internal bool RestoreUpdateChoices()
@@ -248,7 +255,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         HdTextures=gameId=="darkness2" && c.SelectedModules.Contains("hd-textures");
         return true;
     }
-    private void RefreshActions(){Changed(nameof(ModUpdateVisibility));Changed(nameof(ModUpdateLabel));Changed(nameof(PrimaryActionLabel));Changed(nameof(CanManage));Changed(nameof(CanLaunch));ChangedStartGame();}
+    private void RefreshActions(){Changed(nameof(ModVersionStatus));Changed(nameof(ModUpdateVisibility));Changed(nameof(ModUpdateLabel));Changed(nameof(PrimaryActionLabel));Changed(nameof(CanManage));Changed(nameof(CanLaunch));ChangedStartGame();}
 
     private async Task RefreshLatestCatalog(CancellationToken ct)
     {
@@ -335,7 +342,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         if(SafeReceipt(root)?.GameId==gameId)
         {
             var failures=await Task.Run(()=>installer.Verify(root),ct);needsRepair=failures.Count>0;
-            if(needsRepair)Log("Automatic verification found damaged files: "+string.Join(", ",failures));
+            RefreshActions();if(needsRepair)Log("Automatic verification found damaged files: "+string.Join(", ",failures));
         }
         RefreshActions();
     }
@@ -352,13 +359,18 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     public async Task AfterInstall(CancellationToken ct)
     {
         if(manualExport)return;
-        await AutoVerify(ct);
+        // Execute already verified the full receipt. Refresh only this title.
+        needsRepair=false;RefreshActions();
+        Log("Controller setup started");
         await ConfigurePsvr2(ct);
+        Log("Controller setup finished");
         // Answering "No" to PSVR2 changes nothing on screen and the library scan takes a while:
         // say what is happening, then say clearly that the installation is over.
         var summary=Activity;
         Activity=summary+"\n"+L["Finishing"];
-        await ScanLibrary(ct);
+        tiles[gameId]="✓ "+V(SafeReceipt(root)?.Version??CatalogGameVersion(Game));
+        Changed(string.Empty);
+        Log("Showing completion dialog");
         MessageBox.Show(Application.Current.MainWindow,L["Finished"]+"\n\n"+Finish(summary),"Trilex Mod Installer",MessageBoxButton.OK,MessageBoxImage.Information);
     }
     internal string Finish(string summary)
@@ -515,10 +527,15 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         if(ManualExport&&repair)throw new InvalidOperationException("Switch off manual export to repair a managed installation");
         if(plan is null)await Review(ct);var chosen=plan!;
         var progress=BeginInstallProgress(chosen.Version);
-        if(LocalAudioTools.Required(chosen.Modules))await LocalAudioTools.EnsureAsync(http,offline,progress,ct);
-        if(LocalExtractorTools.Required(chosen.Modules))await LocalExtractorTools.EnsureAsync(http,offline,progress,ct);
+        var incremental=!ManualExport&&!repair&&!portableKit;
+        var reuse=incremental?await Task.Run(()=>installer.ReusableModules(chosen,ct),ct):new HashSet<string>();
+        var needed=chosen.Modules.Where(m=>!reuse.Contains(m.Id)).ToList();
+        if(incremental&&reuse.Count>0)WorkDetail=(ui=="pl"?"Zachowano moduły: ":"Reusing modules: ")+reuse.Count+" / "+chosen.Modules.Count;
+        if(incremental)Log($"Incremental update: {reuse.Count} modules reused, {needed.Count} packages needed");
+        if(LocalAudioTools.Required(needed))await LocalAudioTools.EnsureAsync(http,offline,progress,ct);
+        if(LocalExtractorTools.Required(needed))await LocalExtractorTools.EnsureAsync(http,offline,progress,ct);
         var downloader=new PackageDownloader(http,Path.Combine(Home,"cache"));var packages=new Dictionary<string,string>();
-        foreach(var module in chosen.Modules.ToArray())
+        foreach(var module in needed)
         {
             try{packages[module.Id]=BundleSource.ArchiveAt(AppContext.BaseDirectory,module,chosen.GameId,Log)??(portableKit ? throw new FileNotFoundException("The offline ZIP is incomplete: "+module.Id) : await downloader.GetAsync(module,offline,progress,ct));}
             catch(Exception e) when(!portableKit&&chosen.GameId=="darkness2"&&!repair&&!module.Required&&
@@ -579,7 +596,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
             return;
         }
         if(chosen.GameId==PreSequelRuntime.GameId)PreSequelUserSettings.RequireGameConfig(Documents);
-        var result=await Task.Run(async()=>repair?await installer.RepairAsync(chosen,packages,progress,ct,Confirm):await installer.InstallAsync(chosen,packages,progress,ct,confirmMismatch:Confirm),ct);
+        var result=await Task.Run(async()=>repair?await installer.RepairAsync(chosen,packages,progress,ct,Confirm):await installer.InstallAsync(chosen,packages,progress,ct,confirmMismatch:Confirm,incremental:incremental),ct);
         Log("Verify installed files");var failures=await Task.Run(()=>installer.Verify(chosen.Root),ct);if(failures.Count>0)throw new IOException("Post-install verification failed: "+string.Join(", ",failures));
         if(chosen.GameId==PreSequelRuntime.GameId)
         {
@@ -633,6 +650,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         // Keep one stable user-facing message and record details only on phase/item changes.
         return new Progress<ProgressInfo>(p=>{
             if(!Busy)return;
+            if(p.Stage=="Delta")WorkDetail=(ui=="pl"?"Pliki do zmiany: ":"Files to change: ")+p.Item.Split(' ')[0];
             if(p.Stage=="TextureConvert"&&p.Total>0)WorkDetail=(ui=="pl"?"Przetworzone tekstury: ":"Textures processed: ")+p.Completed+" / "+p.Total;
             var detail=p.Stage+" · "+p.Item+(p.Stage=="TextureConvert"?" "+p.Completed+"/"+p.Total:"");if(detail!=lastProgress){lastProgress=detail;Log(detail);}
         });

@@ -157,7 +157,7 @@ internal static class SkiJumpingTxTests
                 SkiJumpingTx.CreateShortcut(fresh, desktop);
                 Check(Directory.EnumerateFiles(desktop).Single() == Path.Combine(desktop, "Ski Jumping TX.lnk"));
             }
-            var prior = Path.Combine(fresh, "SkiJumpingTX-5.7.0");
+            var prior = Path.Combine(fresh, "SkiJumpingTX-5.8.0");
             Directory.Move(SkiJumpingTx.InstallPath(fresh), prior);
             Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == prior);
             var recent = Path.Combine(fresh, "SkiJumpingTX-1.1.0");

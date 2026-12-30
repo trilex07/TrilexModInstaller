@@ -1,7 +1,7 @@
 <Window x:Class="Trilex.Installer.Desktop.SkiWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Ski Jumping TX Preview" Icon="Assets/SkiJumpingTX.ico" WindowStartupLocation="CenterOwner"
+ Title="Ski Jumping TX" Icon="Assets/SkiJumpingTX.ico" WindowStartupLocation="CenterOwner"
  Width="730" Height="640" MinWidth="490" MinHeight="360" FontSize="15" Background="#070E16" Foreground="#EAF6FF">
  <ScrollViewer Background="#070E16" VerticalScrollBarVisibility="Auto">
   <StackPanel Margin="24">
@@ -11,7 +11,7 @@
      <Button x:Name="LanguageSwitch" DockPanel.Dock="Right" VerticalAlignment="Top" Click="Language_Click" Margin="0" Padding="12,4" MinHeight="32"/>
      <StackPanel VerticalAlignment="Center" Margin="18,0,4,0">
       <TextBlock Text="{Binding [SkiKind]}" FontSize="14" Foreground="#7DE4FF"/>
-      <TextBlock Text="Ski Jumping TX Preview" FontSize="28" FontWeight="SemiBold"/>
+      <TextBlock Text="Ski Jumping TX" FontSize="28" FontWeight="SemiBold"/>
       <TextBlock x:Name="Release" Foreground="{StaticResource Muted}" Margin="0,4,0,0"/>
      </StackPanel>
     </DockPanel>

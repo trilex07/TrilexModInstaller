@@ -13,8 +13,8 @@ public sealed record SkiJumpingProgress(string Stage, long Completed, long Total
 
 public static class SkiJumpingTx
 {
-    public const string Version = "5.9.0";
-    public const string ArchiveSha256 = "5A95AEE06029A0F5826BD3DF270FCCE3DB79FEEF60192915916922931BE3B644";
+    public const string Version = "9.0.0";
+    public const string ArchiveSha256 = "3E7BB5D2D80647DE5291DD9A791CE4CB567C15F6B9D1DC7E05588B2A0EDB0124";
     public const string LauncherSha256 = "4F51B3D7986879E913E64E9FE411630DF42E74E1D58CD09551F8528EFE4D2C7A";
     public const string BootstrapSha256 = "1E4760C7D9FBA4F14AA430B86CA5611FF7E5AA56FE3A574C6DC994366A0F7664";
     private const string Folder = "SkiJumpingTX-" + Version;
@@ -23,7 +23,7 @@ public static class SkiJumpingTx
     private const long GiB = 1L << 30;
     private static readonly Uri Asset = new($"https://github.com/trilex07/TrilexModInstaller/releases/download/ski-tx-{Version}/{Folder}-Win64.zip");
     private static string LocalPackage => Path.Combine(AppContext.BaseDirectory, Folder + "-Win64.zip");
-    internal const string RadioSha256 = "24D8478DC7314B2748F3F8DC8B301213FA4E4B21820DC2EC4F6C3C52A3E277B8";
+    internal const string RadioSha256 = "7824FBCAA8A2B5EF4A3FD3A79C7D06CC1D82E9D178521A4C6A53C56053CAC54F";
     private const string RadioFile = Folder + "-TXRadio.zip";
     public static bool LocalPackageAvailable => File.Exists(LocalPackage) && File.Exists(Path.Combine(AppContext.BaseDirectory, RadioFile));
 
@@ -35,7 +35,7 @@ public static class SkiJumpingTx
         if (!Path.IsPathFullyQualified(parent)) throw new ArgumentException("Choose an absolute installation folder.");
         var current = Path.Combine(Path.GetFullPath(parent), Folder);
         if (Directory.Exists(current)) return current;
-        foreach (var legacy in new[] { "SkiJumpingTX-5.8.0", "SkiJumpingTX-5.7.0", "SkiJumpingTX-5.6.0", "SkiJumpingTX-4.5.0", "SkiJumpingTX-2.1.1", "SkiJumpingTX-1.1.0", "SkiJumpingTX-0.35.3", "SkiJumpingTX-0.35.2" })
+        foreach (var legacy in new[] { "SkiJumpingTX-8.0.0", "SkiJumpingTX-7.0.0", "SkiJumpingTX-6.4.0", "SkiJumpingTX-6.0.0", "SkiJumpingTX-5.9.0", "SkiJumpingTX-5.8.0", "SkiJumpingTX-5.7.0", "SkiJumpingTX-5.6.0", "SkiJumpingTX-4.5.0", "SkiJumpingTX-2.1.1", "SkiJumpingTX-1.1.0", "SkiJumpingTX-0.35.3", "SkiJumpingTX-0.35.2" })
         {
             var migrated = Path.Combine(Path.GetFullPath(parent), legacy);
             if (!Directory.Exists(migrated)) continue;
@@ -57,11 +57,43 @@ public static class SkiJumpingTx
 
     public enum VrPrompts { Auto, Sense, Touch }
 
+    private static string PCArguments(string root)
+    {
+        try
+        {
+            var profile = Path.Combine(root, "Profile", "Gracz");
+            var active = Path.Combine(profile, "Skoki-Aktywny-v1.txt");
+            if (File.Exists(active))
+            {
+                string slot = File.ReadAllText(active);
+                if (slot.Length != 1 || slot[0] < '0' || slot[0] > '7') return "-novr";
+                if (slot != "0") profile = Path.Combine(profile, "Skoki-Gracze", (slot[0]-'0'+1).ToString("00", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            var ini = Path.Combine(profile, "SkokiPlayback.ini");
+            if (!File.Exists(ini)) return "-novr";
+            Paths.AssertNoLinks(ini);
+            bool video = false;
+            string selected = "";
+            foreach (var raw in File.ReadLines(ini))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith('[')) video = line.Equals("[Video]", StringComparison.OrdinalIgnoreCase);
+                int eq = line.IndexOf('=');
+                if (video && eq > 0 && line[..eq].Trim().Equals("MonitorFG", StringComparison.OrdinalIgnoreCase))
+                    selected = line[(eq+1)..].Trim();
+            }
+            if (selected is "1" or "2") return "-novr -nohmd";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) {}
+        return "-novr";
+    }
+
+
     internal static ProcessStartInfo StartInfo(string root, bool vr, VrPrompts prompts = VrPrompts.Auto) => new(Path.Combine(root, Launcher))
     {
         WorkingDirectory = root,
         UseShellExecute = false,
-        Arguments = !vr ? "-novr" : prompts switch
+        Arguments = !vr ? PCArguments(root) : prompts switch
         {
             VrPrompts.Sense => "-vr -SkokiSense",
             VrPrompts.Touch => "-vr -SkokiTouch",
@@ -84,6 +116,13 @@ public static class SkiJumpingTx
     [SupportedOSPlatform("windows")]
     internal static void CreateShortcut(string parent, string desktop)
     {
+        CreateModeShortcut(parent, desktop, "Ski Jumping TX", "-nohmd");
+        CreateModeShortcut(parent, desktop, "Ski Jumping TX VR", "-vr");
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void CreateModeShortcut(string parent, string desktop, string name, string args)
+    {
         var root = VerifiedRoot(parent);
         if (!Directory.Exists(desktop)) throw new IOException("Windows desktop folder is unavailable.");
         var target = Path.Combine(root, Launcher);
@@ -91,7 +130,7 @@ public static class SkiJumpingTx
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true)!)!;
         try
         {
-            var file = Path.Combine(desktop, "Ski Jumping TX.lnk");
+            var file = Path.Combine(desktop, name + ".lnk");
             for (int attempt = 0; File.Exists(file); attempt++)
             {
                 dynamic existing = shell.CreateShortcut(file);
@@ -99,21 +138,22 @@ public static class SkiJumpingTx
                 {
                     string icon = existing.IconLocation;
                     if (Paths.Same((string)existing.TargetPath, target) &&
-                        string.IsNullOrEmpty((string)existing.Arguments) &&
+                        (string)existing.Arguments == args &&
                         Paths.Same((string)existing.WorkingDirectory, root) &&
                         (Paths.Same(icon, target + ",0") || Paths.Same(icon, target + ", 0"))) return;
                 }
                 finally { Marshal.FinalReleaseComObject(existing); }
                 if (attempt > 0) throw new IOException("Both Ski Jumping TX shortcut names are already in use.");
-                file = Path.Combine(desktop, $"Ski Jumping TX {Version}.lnk");
+                file = Path.Combine(desktop, $"{name} {Version}.lnk");
             }
             dynamic link = shell.CreateShortcut(temp);
             try
             {
                 link.TargetPath = target;
+                link.Arguments = args;
                 link.WorkingDirectory = root;
                 link.IconLocation = target + ",0";
-                link.Description = "Ski Jumping TX Preview";
+                link.Description = "Ski Jumping TX";
                 link.Save();
             }
             finally { Marshal.FinalReleaseComObject(link); }

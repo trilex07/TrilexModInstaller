@@ -23,13 +23,13 @@
   <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto"><StackPanel Margin="44,28" IsEnabled="{Binding NotBusy}">
    <Button x:Name="Back" Click="Back_Click" HorizontalAlignment="Left" Margin="0,0,0,22"/>
    <TextBlock x:Name="Heading" Style="{StaticResource Title}"/><TextBlock x:Name="Hint" FontSize="18" Foreground="#526157" Margin="0,8,0,25"/>
-   <Button x:Name="SkiCard" Click="Ski_Click" Margin="0,0,12,16" Padding="6" Background="#122E40" BorderBrush="#122E40" Foreground="White" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Ski Jumping TX Preview">
+   <Button x:Name="SkiCard" Click="Ski_Click" Margin="0,0,12,16" Padding="6" Background="#122E40" BorderBrush="#122E40" Foreground="White" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Ski Jumping TX">
     <DockPanel>
      <Image DockPanel.Dock="Left" Width="88" Height="88" Source="Assets/SkiJumpingTX.png" Stretch="Uniform"/>
      <TextBlock DockPanel.Dock="Right" Text="{Binding L[SkiView]}" Margin="12,0,20,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#7DE4FF"/>
      <StackPanel Margin="20,0,0,0" VerticalAlignment="Center">
       <TextBlock Text="{Binding L[SkiKind]}" FontSize="13" Foreground="#9BE4FF"/>
-      <TextBlock Text="Ski Jumping TX Preview" FontSize="25" FontWeight="SemiBold"/>
+      <TextBlock Text="Ski Jumping TX" FontSize="25" FontWeight="SemiBold"/>
      </StackPanel>
     </DockPanel>
    </Button>

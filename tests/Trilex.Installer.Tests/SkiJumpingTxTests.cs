@@ -155,9 +155,22 @@ internal static class SkiJumpingTxTests
                 SkiJumpingTx.CreateShortcut(fresh, desktop);
                 // The second call reads back target, arguments, working directory and icon.
                 SkiJumpingTx.CreateShortcut(fresh, desktop);
-                Check(Directory.EnumerateFiles(desktop).Single() == Path.Combine(desktop, "Ski Jumping TX.lnk"));
+                Check(Directory.EnumerateFiles(desktop).Count() == 2);
+                Check(File.Exists(Path.Combine(desktop,"Ski Jumping TX.lnk")) && File.Exists(Path.Combine(desktop,"Ski Jumping TX VR.lnk")));
             }
-            var prior = Path.Combine(fresh, "SkiJumpingTX-5.8.0");
+            var localEight = Path.Combine(fresh, "SkiJumpingTX-8.0.0");
+            Directory.Move(SkiJumpingTx.InstallPath(fresh), localEight);
+            Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == localEight);
+            var localSeven = Path.Combine(fresh, "SkiJumpingTX-7.0.0");
+            Directory.Move(SkiJumpingTx.InstallPath(fresh), localSeven);
+            Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == localSeven);
+            var localFour = Path.Combine(fresh, "SkiJumpingTX-6.4.0");
+            Directory.Move(SkiJumpingTx.InstallPath(fresh), localFour);
+            Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == localFour);
+            var localSix = Path.Combine(fresh, "SkiJumpingTX-6.0.0");
+            Directory.Move(SkiJumpingTx.InstallPath(fresh), localSix);
+            Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == localSix);
+            var prior = Path.Combine(fresh, "SkiJumpingTX-5.9.0");
             Directory.Move(SkiJumpingTx.InstallPath(fresh), prior);
             Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == prior);
             var recent = Path.Combine(fresh, "SkiJumpingTX-1.1.0");

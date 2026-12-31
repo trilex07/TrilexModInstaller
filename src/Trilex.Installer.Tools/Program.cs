@@ -135,8 +135,8 @@ try
         await MarthaExercise.Run(marthaCatalog,marthaKey,marthaBundle,marthaDirectory);
     else if(args is ["exercise-crisol",var crisolCatalog,var crisolKey,var crisolBundle,var crisolGame,var crisolDirectory])
         await CrisolExercise.Run(crisolCatalog,crisolKey,crisolBundle,crisolGame,crisolDirectory);
-    else if(args is ["exercise-kf3",var kf3Catalog,var kf3Key,var kf3Bundle,var kf3Game,var kf3Directory])
-        await Kf3Exercise.Run(kf3Catalog,kf3Key,kf3Bundle,kf3Game,kf3Directory);
+    else if(args is ["exercise-kf3",var kf3Catalog,var kf3Key,var kf3Bundle,var kf3Game,var kf3Directory,..] && args.Length is 6 or 8)
+        await Kf3Exercise.Run(kf3Catalog,kf3Key,kf3Bundle,kf3Game,kf3Directory,args.ElementAtOrDefault(6),args.ElementAtOrDefault(7));
     else if(args is ["exercise-trepang2",var t2Catalog,var t2Key,var t2Bundle,var t2Directory,..] && args.Length is 5 or 7)
     {
         // exercise-trepang2 SIGNED PUBLIC BUNDLE FRESH_DIRECTORY [PREVIOUS_SIGNED PREVIOUS_BUNDLE]

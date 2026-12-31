@@ -3,15 +3,17 @@ using Trilex.Installer.Core;
 
 // GAME is a folder with the real game EXE. The game never starts: the installed launcher runs with -CheckOnly, which checks
 // the files, builds and removes the folder of links that the game would run from, and asks for a headset once.
+// With a previous release: its players update, also after an interrupted update.
 internal static class Kf3Exercise
 {
-    internal static async Task Run(string catalogPath,string keyPath,string bundle,string gameFiles,string destination)
+    internal static async Task Run(string catalogPath,string keyPath,string bundle,string gameFiles,string destination,string? previousCatalog=null,string? previousBundle=null)
     {
         var fixture=Path.GetFullPath(destination);
         if(Directory.Exists(fixture)||File.Exists(fixture))throw new IOException("Choose a fresh exercise directory");
         Paths.AssertNoLinks(fixture);
         using var http=new HttpClient();
-        var catalog=new CatalogService(http,File.ReadAllText(keyPath)).Verify(File.ReadAllBytes(catalogPath));
+        var catalogs=new CatalogService(http,File.ReadAllText(keyPath));
+        var catalog=catalogs.Verify(File.ReadAllBytes(catalogPath));
         var game=catalog.Games.Single(g=>g.Id==Kf3Runtime.GameId);
         var module=game.Modules.Single();
         var archives=new Dictionary<string,string>{{module.Id,BundleSource.ArchiveAt(bundle,module,game.Id)??throw new IOException("Killing Floor 3 archive missing")}};
@@ -51,7 +53,29 @@ internal static class Kf3Exercise
             if(Directory.Exists(Path.Combine(root,"KF3VR","session")))throw new IOException("The launcher left its session folder");
             Unchanged();
         }
+        string? previousVersion=null;
+        if(previousCatalog!=null)
+        {
+            var oldGame=catalogs.Verify(File.ReadAllBytes(previousCatalog)).Games.Single(g=>g.Id==game.Id);
+            var oldModule=oldGame.Modules.Single();
+            var oldPlan=PlanBuilder.Build(oldGame,location,new("en","en","en",[]));
+            previousVersion=oldPlan.Version;
+            if(previousVersion==plan.Version)throw new IOException("Use two different versions");
+            var oldArchive=BundleSource.ArchiveAt(previousBundle!,oldModule,game.Id)??throw new IOException("Previous Killing Floor 3 archive missing");
+            await installer.InstallAsync(oldPlan,new(){{oldModule.Id,oldArchive}},null,default);
+            Launcher(true);
+            try
+            {
+                await installer.InstallAsync(plan,archives,null,default,i=>{if(i==1)throw new IOException("fixture stop");});
+                throw new IOException("Missed interruption");
+            }
+            catch(IOException e) when(e.Message=="fixture stop"){}
+            if(installer.Receipt(root)?.Version!=previousVersion||installer.Verify(root).Count!=0||
+               oldModule.Files.Any(f=>!Paths.Same(Paths.Hash(At(f.Path)),f.Sha256!)))throw new IOException("Rollback differs from the previous version");
+            Launcher(true);
+        }
         var receipt=await installer.InstallAsync(plan,archives,null,default);
+        if(receipt.Version!=plan.Version||module.Files.Any(f=>!Paths.Same(Paths.Hash(At(f.Path)),f.Sha256!)))throw new IOException("Installed files differ from the package");
         if(installer.Verify(root).Count!=0||!GameLauncher.CanLaunch(game,location,receipt))throw new IOException("Invalid installed runtime");
         Launcher(true);
         var export=ManualExporter.Export(plan,archives,Path.Combine(fixture,"manual"),installer,null,default);
@@ -65,8 +89,9 @@ internal static class Kf3Exercise
         installer.Uninstall(root,default);
         if(paths.Any(p=>File.Exists(At(p)))||installer.Receipt(root)!=null)throw new IOException("Uninstall left files of the mod");
         Unchanged();
-        Json.Write(Path.Combine(fixture,"result.json"),new{status="PASS",catalog.Version,archive=module.ArchiveSha256,files=paths.Length,gameLaunched=false,
+        Json.Write(Path.Combine(fixture,"result.json"),new{status="PASS",catalog.Version,previousVersion,archive=module.ArchiveSha256,files=paths.Length,gameLaunched=false,
             checks="Steam detection, install, launcher check with its folder of links, export equality, missing file, repair, uninstall, game files"});
+        if(previousVersion!=null)Console.WriteLine($"PASS {previousVersion} to {plan.Version}, also after an interrupted update");
         Console.WriteLine("PASS signed Killing Floor 3 VR package: install, launcher check, export equality, repair and uninstall, game files unchanged");
     }
 }

@@ -109,6 +109,14 @@ try {
     [IO.File]::WriteAllText((Get-SettingsFile 'quest3'), 'mine')
     Check ([IO.File]::ReadAllText((Get-SettingsFile 'quest3')) -eq 'mine') 'the player''s settings stay'
 
+    # The player's own buttons go first, a forgotten copy of an older layout does not.
+    $mine = Join-Path $PlayerFolder 'kf3vr_buttons.ini'
+    Check ((Get-ButtonsFile) -eq "$mod\kf3vr_buttons.ini") 'the buttons of the mod'
+    [IO.File]::WriteAllText($mine, "a = jump`r`n"); $said.Clear()
+    Check ((Get-ButtonsFile) -eq $mine -and $said[0] -match 'own buttons') 'the player''s own buttons'
+    $FormerButtons += (Get-FileHash -Algorithm SHA256 -InputStream ([IO.MemoryStream]::new([Text.Encoding]::ASCII.GetBytes("a = jump`n")))).Hash; $said.Clear()
+    Check ((Get-ButtonsFile) -eq "$mod\kf3vr_buttons.ini" -and $said[0] -match 'older layout' -and [IO.File]::ReadAllText($mine) -eq "a = jump`r`n") 'an unchanged copy of an older layout is skipped and stays'
+
     # The runtime is chosen for this process, and nothing of a test gets through.
     $env:KF3VR_RHI_SPREAD = '0'; $env:KF3VR_MASK = 'sim'; $env:KF3VR_RHI_RANK = '1'
     $env:KF3VR_CVARS = 'x'; $env:XR_API_LAYER_PATH = 'x'

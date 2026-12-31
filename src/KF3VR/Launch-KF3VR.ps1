@@ -26,6 +26,8 @@ $Bin = 'Nightfall\Binaries\Win64'
 $GameName = 'NightfallClient-Win64-Shipping'
 $GameSha256 = '223A7B63B3F25333A8E6E010EC94D14AE85D4B710C29F557E8AFCF579B9AD62A' # Steam build 27276566
 $ModFiles = @{ 'kf3vr.dll' = 'version.dll'; 'openxr_loader.dll' = 'openxr_loader.dll'; 'TrilexVest\bhaptics_library.dll' = 'bhaptics_library.dll' }
+# SHA-256 of the button layouts that earlier versions brought, without carriage returns: 0.3.0 to 0.3.3, then 0.3.4 and 0.3.5
+$FormerButtons = 'AFC583064007FEEF13027FA00D54BE4E63DB658CC0E75DEEFECCEE6F842A09E7', '6A10FA950B4B11A43181F73D8D768F739F48834336E1C87323C5D78478E4AE74'
 $Browsers = 'chrome', 'msedge', 'firefox', 'brave', 'opera'
 $HangSeconds = 40   # a start that works leaves the title page within 10
 $LeavingSeconds = 20 # Windows can hold a failed game for some seconds to write its report
@@ -259,6 +261,20 @@ function Get-SettingsFile([string]$Kind, [bool]$UseClarity = $false) {
     return $path
 }
 
+# A player's own button layout goes first and survives updates. A copy of an earlier version's layout that nobody changed
+# does not count as one: with it the buttons would not match the guide any more. It stays where it is.
+function Get-ButtonsFile {
+    $own = Join-Path $PlayerFolder 'kf3vr_buttons.ini'
+    $shipped = Join-Path $PSScriptRoot 'kf3vr_buttons.ini'
+    if (-not [IO.File]::Exists($own)) { return $shipped }
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try { $sum = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.File]::ReadAllText($own).Replace("`r", '')))).Replace('-', '') }
+    finally { $hash.Dispose() }
+    if ($FormerButtons -notcontains $sum) { Say "Your own buttons are in use: $own"; return $own }
+    Say "The buttons of this version are in use. $own is an unchanged copy of an older layout."
+    return $shipped
+}
+
 # ---- The folder the game runs from
 
 # Links go first and one by one, so that nothing behind them is ever deleted.
@@ -408,8 +424,7 @@ function Start-Vr([hashtable]$Found, [string]$Kind, [string]$Toolkit) {
     $env:SteamAppId = '1430190'; $env:SteamGameId = '1430190'
     $env:KF3VR_NATIVE_ENABLE = '1'; $env:KF3VR_HEADSET = '1'; $env:KF3VR_LOG_DIR = $folder
     $env:KF3VR_SETTINGS = Get-SettingsFile $Kind $Clarity.IsPresent
-    $own = Join-Path $PlayerFolder 'kf3vr_buttons.ini' # a player's own copy goes first and survives updates
-    $env:KF3VR_BUTTONS = if ([IO.File]::Exists($own)) { $own } else { Join-Path $PSScriptRoot 'kf3vr_buttons.ini' }
+    $env:KF3VR_BUTTONS = Get-ButtonsFile
     $env:KF3VR_EYE_MPIX = $Profiles[$Kind].Mpix
     if ($Toolkit) { $env:KF3VR_TOOLKIT = $Toolkit }
     [ordered]@{ headset = $Found.Name; via = $Found.Via; settings = $Kind; probe = $Found.Info; mod = (Get-Sha256 (Join-Path $PSScriptRoot 'kf3vr.dll')) } |

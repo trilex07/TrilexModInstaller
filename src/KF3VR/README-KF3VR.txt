@@ -32,16 +32,23 @@ Left stick                              walk, pressed: sprint
 Right stick                             turn, up: knife, down: trader
 Both sticks pressed                     look straight ahead again
 Right trigger                           fire. Raise the gun to your eye to aim
-Left trigger                            flashlight, with two guns: left gun
+Left trigger                            grenade with one gun in your hands,
+                                        left gun with two guns, block with a
+                                        blade
 A (Cross)                               jump
 B (Circle)                              next weapon, held: knife
 X (Square)                              magazine out, use. Twice: whole reload.
                                         Held: heal
 Y (Triangle)                            dash, held: crouch unless reserved for Menu
-Right grip + B (R1 + Circle)            grenade
-Right grip + left trigger (R1 + L2)     gadget when the trigger is free
+Right grip + B (R1 + Circle)            grenade, with every weapon
+Right grip + left trigger (R1 + L2)     gadget of your class
 Right grip + right stick down           gadget even when the trigger is busy
+Right grip + Y (R1 + Triangle)          flashlight
+Right grip + A (R1 + Cross)             fire mode
 Right grip + Menu (R1 + Options)        missions
+Left or right grip in a menu            page before or after, with a short press
+The game shows the buttons of your own headset. Left-handed mode swaps the grips
+and the triggers.
 
 WITH YOUR HANDS
 Reload     the hints at the gun show each step. Take the new magazine at your
@@ -50,8 +57,15 @@ Two hands  hold the front of the gun with the grip of your left hand
 Grenade    grip at the buckle of your belt, swing and let go
 Heal       grip at the middle of your chest, then touch your other hand
 Knife      right grip at the left side of your chest. Swing to hit
+Light      squeeze the grip of your free hand beside your head
 Mission    turn the palm of your left hand up to see the wave and the mission
 Left-handed mode, turning, height, comfort and picture are in the VR settings.
+
+SOLO HEALTH (OPTIONAL)
+VR settings > Body > Solo health gives you 100 to 300 percent of the normal
+health when you play solo. It starts at 100 percent, which is the game's own.
+The game can count solo results for your account while it is connected, also
+with more health.
 
 THE START WINDOW CAN DO MORE
 Launch-KF3VR.ps1 -CheckOnly          checks the files and the headset only
@@ -75,7 +89,9 @@ Toolkit. The game plays without it.
 YOUR FILES
 %LOCALAPPDATA%\KF3VR\kf3vr_quest3.ini and kf3vr_psvr2.ini   your VR settings
 %LOCALAPPDATA%\KF3VR\kf3vr_buttons.ini   your own buttons, if you put a copy of
-                                         kf3vr_buttons.ini there
+                                         kf3vr_buttons.ini there and change it.
+                                         An unchanged copy from an older version
+                                         is skipped, so that updates reach you
 %LOCALAPPDATA%\KF3VR\Logs                logs of the last ten starts
 Updates, repairs and uninstalling leave them alone. Look through a log before
 you share it: it can contain folder names of your PC.
@@ -89,6 +105,7 @@ To remove the mod, use Uninstall in the Trilex Mod Installer.
 LIMITS OF THIS PREVIEW
 - It fits one build of the game. After a game update the window says so and
   does not start the game. Wait for a new version of the mod then.
+- With more solo health the hub can still show 100. In a mission it is right.
 - Whole missions with the trader and a boss are not confirmed in a headset yet.
 - PS VR2 has been tested in a simulator only.
 

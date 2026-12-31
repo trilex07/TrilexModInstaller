@@ -1,0 +1,35 @@
+# Ski Jumping TX – Update 0.9.2.1
+
+Here's what's changed since 0.9.0.
+
+**TXTV**
+• Watch a whole season on TXTV: live events, highlights, a studio show and your picks.
+• New standings between jumps, a jump of the day and a side-by-side flight comparison.
+• Rivals are filmed from more TV angles, and each of them jumps in their own style.
+
+**New look**
+• New menus, jump screen, result card and jump analysis. They are light by day and dark in the evening. In VR they stay dark.
+• The first start now shows a loading screen while the shaders are prepared, instead of a black screen.
+• Real start bibs worn over the suit, with sharp numbers.
+• New builds for men and women, and new hair, faces and suit details.
+• Mars, Atlantis, the Arctic, the Himalayas, the Moon and other special hills look better.
+
+**Commentary**
+• Shorter, livelier Polish and Slovenian commentary that reacts to the jump. The other languages keep their older, shorter recordings.
+
+**Career & challenges**
+• Challenges (F8): daily and weekly events, a TX distance record, extreme weather, knockout and historic seasons.
+• Longer seasons with more rivals in the lower leagues, more training choices, relationships and ski service.
+• Coaches wave you off with a flag and react to your jump.
+
+**VR**
+• Tour the venue before takeoff, inspect your kit up close and lift the trophy after a win.
+• See cold breath, snow and raindrops on your goggles.
+
+**Known issues** — In VR, the TXTV studio screen shows the hill during the break instead of the replay. We tested VR in a headset simulator, not in a headset yet.
+
+**How to update:** back up your saves and start Ski Jumping TX.exe. Your Profile folder stays. The launcher calls this build 9.2.1, the menu shows 0.9.2.1.
+
+**New players:** [Ski Jumping TX Setup](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/SkiJumpingTX-Setup.exe) downloads both archives. For manual installation, extract both ZIPs to the same parent folder and run Ski Jumping TX.exe.
+
+Support me: https://www.paypal.me/trilex007

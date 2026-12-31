@@ -13,8 +13,8 @@ public sealed record SkiJumpingProgress(string Stage, long Completed, long Total
 
 public static class SkiJumpingTx
 {
-    public const string Version = "9.0.0";
-    public const string ArchiveSha256 = "3E7BB5D2D80647DE5291DD9A791CE4CB567C15F6B9D1DC7E05588B2A0EDB0124";
+    public const string Version = "9.2.1";
+    public const string ArchiveSha256 = "6234546302D4E04BF3905F6900B3A7293F1707136F189593A1584ECEDC2C3522";
     public const string LauncherSha256 = "4F51B3D7986879E913E64E9FE411630DF42E74E1D58CD09551F8528EFE4D2C7A";
     public const string BootstrapSha256 = "1E4760C7D9FBA4F14AA430B86CA5611FF7E5AA56FE3A574C6DC994366A0F7664";
     private const string Folder = "SkiJumpingTX-" + Version;
@@ -23,7 +23,7 @@ public static class SkiJumpingTx
     private const long GiB = 1L << 30;
     private static readonly Uri Asset = new($"https://github.com/trilex07/TrilexModInstaller/releases/download/ski-tx-{Version}/{Folder}-Win64.zip");
     private static string LocalPackage => Path.Combine(AppContext.BaseDirectory, Folder + "-Win64.zip");
-    internal const string RadioSha256 = "7824FBCAA8A2B5EF4A3FD3A79C7D06CC1D82E9D178521A4C6A53C56053CAC54F";
+    internal const string RadioSha256 = "59021F9A82C6E0118398F33492214DC36300F491D5A9EE91575FFF81C821F795";
     private const string RadioFile = Folder + "-TXRadio.zip";
     public static bool LocalPackageAvailable => File.Exists(LocalPackage) && File.Exists(Path.Combine(AppContext.BaseDirectory, RadioFile));
 
@@ -35,7 +35,7 @@ public static class SkiJumpingTx
         if (!Path.IsPathFullyQualified(parent)) throw new ArgumentException("Choose an absolute installation folder.");
         var current = Path.Combine(Path.GetFullPath(parent), Folder);
         if (Directory.Exists(current)) return current;
-        foreach (var legacy in new[] { "SkiJumpingTX-8.0.0", "SkiJumpingTX-7.0.0", "SkiJumpingTX-6.4.0", "SkiJumpingTX-6.0.0", "SkiJumpingTX-5.9.0", "SkiJumpingTX-5.8.0", "SkiJumpingTX-5.7.0", "SkiJumpingTX-5.6.0", "SkiJumpingTX-4.5.0", "SkiJumpingTX-2.1.1", "SkiJumpingTX-1.1.0", "SkiJumpingTX-0.35.3", "SkiJumpingTX-0.35.2" })
+        foreach (var legacy in new[] { "SkiJumpingTX-9.0.0", "SkiJumpingTX-8.0.0", "SkiJumpingTX-7.0.0", "SkiJumpingTX-6.4.0", "SkiJumpingTX-6.0.0", "SkiJumpingTX-5.9.0", "SkiJumpingTX-5.8.0", "SkiJumpingTX-5.7.0", "SkiJumpingTX-5.6.0", "SkiJumpingTX-4.5.0", "SkiJumpingTX-2.1.1", "SkiJumpingTX-1.1.0", "SkiJumpingTX-0.35.3", "SkiJumpingTX-0.35.2" })
         {
             var migrated = Path.Combine(Path.GetFullPath(parent), legacy);
             if (!Directory.Exists(migrated)) continue;

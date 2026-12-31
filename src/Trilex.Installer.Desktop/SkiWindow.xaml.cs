@@ -26,7 +26,7 @@ public partial class SkiWindow : Window
         saveLanguage = onLanguageChanged ?? (value => InstallerLanguage.Save(home, value));
         preference = Path.Combine(home, "ski-jumping-tx-folder.txt");
         DataContext = labels;
-        Release.Text = "v0.9.0";
+        Release.Text = "v0.9.2.1";
         try
         {
             if (File.Exists(preference))
@@ -134,7 +134,7 @@ public partial class SkiWindow : Window
             "local" => "SkiCheckingZip",
             _ => "SkiDownload"
         }];
-        if (progress.Radio) stage = "TX Radio · " + stage;
+        if (progress.Radio) stage = "Audio · " + stage;
         var mb = progress.Completed / 1048576d;
         Meter.IsIndeterminate = progress.Total <= 0;
         if (progress.Total <= 0) { Status.Text = $"{stage}   {mb:N1} MiB"; return; }

@@ -158,6 +158,9 @@ internal static class SkiJumpingTxTests
                 Check(Directory.EnumerateFiles(desktop).Count() == 2);
                 Check(File.Exists(Path.Combine(desktop,"Ski Jumping TX.lnk")) && File.Exists(Path.Combine(desktop,"Ski Jumping TX VR.lnk")));
             }
+            var publicNine = Path.Combine(fresh, "SkiJumpingTX-9.0.0");
+            Directory.Move(SkiJumpingTx.InstallPath(fresh), publicNine);
+            Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == publicNine);
             var localEight = Path.Combine(fresh, "SkiJumpingTX-8.0.0");
             Directory.Move(SkiJumpingTx.InstallPath(fresh), localEight);
             Check(SkiJumpingTx.IsInstalled(fresh) && SkiJumpingTx.InstallPath(fresh) == localEight);

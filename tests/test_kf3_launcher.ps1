@@ -17,7 +17,7 @@ try {
         "$game\Engine\Deep\e.bin" = 'engine'; "$game\Nightfall\Content\Paks\a.pak" = 'pak'; "$game\Nightfall\Manifest.txt" = 'manifest'; "$game\start_protected_game.exe" = 'eac'
         "$mod\TrilexVest\bhaptics_library.dll" = 'sdk'; "$mod\kf3vr.dll" = 'mod'; "$mod\openxr_loader.dll" = 'loader'; "$mod\kf3vr_headset_probe.exe" = 'probe'; "$mod\kf3vr_buttons.ini" = 'b' }
     foreach ($entry in $files.GetEnumerator()) { [IO.File]::WriteAllText($entry.Key, $entry.Value) }
-    [IO.File]::WriteAllText("$mod\kf3vr_settings.ini", "turn = step # x`nfoveation          = off     # off, fixed, gaze`nfoveation_strength = medium`nrender_scale       = 50      # percent`nframe_generation   = auto    # off, auto`n")
+    [IO.File]::WriteAllText("$mod\kf3vr_settings.ini", "turn = step # x`nresolution = 100`nanti_aliasing = dlaa`ndlss_model = good`nshadows = reduced`nsharpness = 0`nfoveation          = off     # off, fixed, gaze`nfoveation_strength = medium`nrender_scale       = 50      # percent`nframe_generation   = auto    # off, auto`n")
     [IO.File]::Copy($source, "$mod\Launch-KF3VR.ps1")
     $env:LOCALAPPDATA = Join-Path $base 'local'
     Set-Location -LiteralPath $mod
@@ -98,14 +98,25 @@ try {
     $quest = [IO.File]::ReadAllText((Get-SettingsFile 'quest3')); $sony = [IO.File]::ReadAllText((Get-SettingsFile 'psvr2'))
     Check ($quest -match '(?m)^foveation\s+= fixed ' -and $quest -match '(?m)^frame_generation\s+= off ' -and $quest -match '(?m)^render_scale\s+= 50 ' -and $quest -match 'foveation_strength = medium') 'settings for Quest 3'
     Check ($sony -match '(?m)^foveation\s+= gaze ' -and $sony -match '(?m)^render_scale\s+= 34 ') 'settings for PS VR2'
+    [IO.File]::WriteAllText((Get-SettingsFile 'quest3'), $quest.Replace('turn = step', 'turn = smooth'))
+    $fine = [IO.File]::ReadAllText((Get-SettingsFile 'quest3' $true))
+    $fineSony = [IO.File]::ReadAllText((Get-SettingsFile 'psvr2' $true))
+    Check ($fine -match 'render_scale\s+= 54 ' -and $fine -match 'sharpness = 15' -and $fine -match 'turn = smooth') 'Quest clarity preserves turning'
+    Check ($fineSony -match 'render_scale\s+= 34 ' -and $fineSony -match 'sharpness = 15' -and $fineSony -match 'foveation_strength = weak') 'PS VR2 clarity'
+    Check ([IO.File]::ReadAllText((Get-SettingsFile 'quest3')) -eq $quest.Replace('turn = step', 'turn = smooth')) 'normal profile untouched'
+    [IO.File]::WriteAllText((Get-SettingsFile 'quest3' $true), 'custom')
+    Check ([IO.File]::ReadAllText((Get-SettingsFile 'quest3' $true)) -eq 'custom') 'clarity profile persists'
     [IO.File]::WriteAllText((Get-SettingsFile 'quest3'), 'mine')
     Check ([IO.File]::ReadAllText((Get-SettingsFile 'quest3')) -eq 'mine') 'the player''s settings stay'
 
     # The runtime is chosen for this process, and nothing of a test gets through.
+    $env:KF3VR_RHI_SPREAD = '0'; $env:KF3VR_MASK = 'sim'; $env:KF3VR_RHI_RANK = '1'
     $env:KF3VR_CVARS = 'x'; $env:XR_API_LAYER_PATH = 'x'
     Set-Runtime 'C:\a\steamxr_win64.json'
+    Check ($env:KF3VR_RHI_SPREAD -eq '1' -and $env:KF3VR_RHI_LEAN -eq '1' -and !$env:KF3VR_MASK -and !$env:KF3VR_RHI_RANK) 'SteamVR CPU defaults without experimental flags'
     Check (-not $env:KF3VR_CVARS -and -not $env:XR_API_LAYER_PATH -and $env:XR_RUNTIME_JSON -eq 'C:\a\steamxr_win64.json' -and $env:DISABLE_XR_APILAYER_VIRTUALDESKTOP_OCULUS_COMPATIBILITY -eq '1') 'the environment for SteamVR'
     Set-Runtime 'C:\b\virtualdesktop-openxr.json'
+    Check ($env:KF3VR_RHI_SPREAD -eq '1' -and $env:KF3VR_RHI_LEAN -eq '1') 'Virtual Desktop CPU defaults'
     Check (-not $env:DISABLE_XR_APILAYER_VIRTUALDESKTOP_OCULUS_COMPATIBILITY) 'the environment for Virtual Desktop'
 
     # Easy Anti-Cheat, Steam and a running game are reasons not to start.

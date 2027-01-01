@@ -2,7 +2,7 @@
 import base64,hashlib,json,os,re,shutil,subprocess,sys,zipfile
 from pathlib import Path
 W=Path('D:/projekty/installer-ski-0921');A=W/'artifacts/ski0921';UP=Path('D:/projekty/installer-ski-0921/artifacts/latest-20270101-kf3')
-P=Path('D:/skijumping/Builds/TX-450/QA/V100/Wydanie0922/Packages');V='9.2.2';IV='1.1.37'
+P=Path('D:/skoki-robocze/wydanie-0922/Packages');V='9.2.2';IV='1.1.37'
 def sha(f):
     with open(f,'rb') as s:return hashlib.file_digest(s,'sha256').hexdigest()
 raw=lambda b:hashlib.sha256(b).hexdigest()

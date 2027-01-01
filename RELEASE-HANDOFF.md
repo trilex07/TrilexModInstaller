@@ -1,9 +1,9 @@
 # Ski Jumping TX 0.9.2.2 and installer 1.1.37
 
-This local branch combines 834d60e with the released eye tracking catalog. The original ski release and its test gate remain intact. Wait for the owner's headset or monitor test approval before publishing Ski Jumping TX.
+The owner tested the game and approved publishing it with both installers on 1 January 2027.
 
-Use the signed installer assets in D:/projekty/gaze-0101/release/ski-1.1.37 and the notes in docs/releases/installer-1.1.37.md. They contain the original 1.1.37 executable, standalone ski setup, Toolkit version UI and updated VR packages. The game archives, delta and feed remain under D:/skijumping/Builds/TX-450/QA/V100/Wydanie0922.
+Order: the game release (`publish.sh game`), then both installers (`publish.sh installers`), then a remote installation test, then the update channel `ski-tx-feed`.
 
-The previous build.py and publish.sh are historical scripts pointing to the old checkout and old release. Do not run them for this bundle. Check the latest release and ski-tx-feed before publishing. If either has moved, rebuild on the newer release. This bundle expects installer-1.1.36-kf3-20270101 (Killing Floor 3 0.3.8, Darkness II 1.1.12) and feed 8a561a4e220502b58db879dce3714edce61d93a4.
+`artifacts/ski0921/build.py` builds and bundles both installers on top of the live release that `pobierz.py` mirrors. `publish.sh` stops when the latest release or the update channel has moved. In that case mirror the new release, merge its tag, rebuild and sign again.
 
-Verify SHA256SUMS.txt before use. Publish the game first and both installers second. Verify the remote installation before moving the feed.
+The game archives, the update patch and the signed channel file are in `D:/skoki-robocze/wydanie-0922`.

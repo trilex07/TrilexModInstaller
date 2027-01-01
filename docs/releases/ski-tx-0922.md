@@ -45,7 +45,7 @@ Here's what's changed since 0.9.0.
 
 **Story**
 • The main story characters have their own faces, hair and make-up.
-• New Polish voice recordings for the female lead and her coach Marta.
+• New Polish voices for the female lead and her coach Marta, made with ElevenLabs from our own voices.
 
 **VR**
 • Added eye tracking support for more headsets: Steam Frame, compatible Pimax models, Varjo and Meta Quest Pro, as well as PS VR2. On Auto, the sharp area follows your eyes as soon as the headset sends gaze data. The VR options show the headset name.

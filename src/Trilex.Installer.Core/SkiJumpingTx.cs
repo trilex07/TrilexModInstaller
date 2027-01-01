@@ -14,7 +14,7 @@ public sealed record SkiJumpingProgress(string Stage, long Completed, long Total
 public static class SkiJumpingTx
 {
     public const string Version = "9.2.2";
-    public const string ArchiveSha256 = "9905A15C58E5E664D0287C3DCD6C0DC3A756CDF03634B6E1EDF345695A855468";
+    public const string ArchiveSha256 = "9B2B5A044C2B6C9CD17FFE858484BE33848F6E510F78B7E5F7CA639A2E2272CD";
     public const string LauncherSha256 = "4F51B3D7986879E913E64E9FE411630DF42E74E1D58CD09551F8528EFE4D2C7A";
     public const string BootstrapSha256 = "1E4760C7D9FBA4F14AA430B86CA5611FF7E5AA56FE3A574C6DC994366A0F7664";
     private const string Folder = "SkiJumpingTX-" + Version;
@@ -23,7 +23,7 @@ public static class SkiJumpingTx
     private const long GiB = 1L << 30;
     private static readonly Uri Asset = new($"https://github.com/trilex07/TrilexModInstaller/releases/download/ski-tx-{Version}/{Folder}-Win64.zip");
     private static string LocalPackage => Path.Combine(AppContext.BaseDirectory, Folder + "-Win64.zip");
-    internal const string RadioSha256 = "E43B96CB8A63F7C7FCFF48C8542CEF4D5F68157DDC91E7C8D26305AE5B3F8E7D";
+    internal const string RadioSha256 = "6365581EE9FD1999E4944CB0B4DB2ED4D116E59B9E9E470E2469300A054BA522";
     private const string RadioFile = Folder + "-TXRadio.zip";
     public static bool LocalPackageAvailable => File.Exists(LocalPackage) && File.Exists(Path.Combine(AppContext.BaseDirectory, RadioFile));
 

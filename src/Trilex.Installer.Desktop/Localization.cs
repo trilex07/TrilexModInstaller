@@ -7,6 +7,12 @@ public sealed class Localization : INotifyPropertyChanged
     public string Language {get;private set;}="en";
     public void Set(string language){Language=language;PropertyChanged?.Invoke(this,new("Item[]"));}
     public string this[string key]=>Words.TryGetValue(key,out var value)?(Language=="pl"?value.Pl:value.En):key;
+    public string Toolkit(Core.ToolkitVersion toolkit)=>toolkit.State switch
+    {
+        Core.ToolkitState.Installed=>(toolkit.ExperimentalNumber is string number?this["ToolkitExperimental"]+number:this["ToolkitVersion"]+toolkit.Version)+
+            (toolkit.Experimental?". "+this["ToolkitRisk"]:""),
+        _=>this["Toolkit"+toolkit.State]
+    };
     private static readonly Dictionary<string,(string En,string Pl)> Words=new()
     {
         ["SkiKind"]=("Standalone game   •   PC + VR","Samodzielna gra   •   PC + VR"),
@@ -33,6 +39,13 @@ public sealed class Localization : INotifyPropertyChanged
         ["SkiToolkit"]=("Install PS VR2 Toolkit","Zainstaluj PS VR2 Toolkit"),
         ["SkiCalibrate"]=("Calibrate eye tracking","Kalibruj śledzenie wzroku"),
         ["SkiToolkitHint"]=("Optional for PS VR2   •   Requires the PlayStation VR2 App on Steam","Opcjonalnie dla PS VR2   •   Wymaga aplikacji PlayStation VR2 na Steam"),
+        ["ToolkitAppMissing"]=("PlayStation VR2 App not found","nie znaleziono aplikacji PlayStation VR2"),
+        ["ToolkitNotInstalled"]=("not installed","niezainstalowany"),
+        ["ToolkitExperimental"]=("experimental version #","wersja eksperymentalna #"),
+        ["ToolkitVersion"]=("version ","wersja "),
+        ["ToolkitRisk"]=("It may cause compatibility problems.","Może powodować problemy ze zgodnością."),
+        ["ToolkitUnrecognised"]=("installed, but the version is unknown or files are missing","zainstalowany, ale wersja jest nieznana lub brakuje plików"),
+        ["ToolkitError"]=("could not check the version","nie udało się sprawdzić wersji"),
         ["SkiToolkitCancel"]=("PS VR2 setup cancelled.","Anulowano konfigurację PS VR2."),
         ["SkiOpen"]=("Open folder","Otwórz folder"),
         ["SkiShortcut"]=("Create PC and VR shortcuts","Utwórz skróty PC i VR"),

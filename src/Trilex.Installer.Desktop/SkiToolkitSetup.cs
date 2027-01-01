@@ -13,6 +13,9 @@ internal static partial class Psvr2ToolkitSetup
         typeof(Psvr2ToolkitSetup).Assembly.GetManifestResourceStream("Trilex.Psvr2." + name)
             ?? throw new InvalidDataException("Missing PS VR2 Toolkit resource: " + name);
 
+    // Smoke fixture only: the files are hashed there, never loaded.
+    internal static void ExtractSkiDriver(string folder) => System.IO.Compression.ZipFile.ExtractToDirectory(SkiResource("driver.zip"), folder, true);
+
     // Check release payloads in memory only. Never invoke SteamVR, the driver installer or UnitySetup in smoke.
     internal static void VerifySkiResources()
     {

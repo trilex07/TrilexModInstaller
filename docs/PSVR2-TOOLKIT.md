@@ -26,6 +26,11 @@ loader is now bundled from the pinned CAPIApps archive and installed at the actu
 client locations described below. No legacy IPC server is needed or launched by
 our direct-CAPI clients. No third-party Toolkit fork is used.
 
+Both installers show the version of the installed driver. `Psvr2Toolkit.ReadVersion` only
+reads the PlayStation VR2 App folder and compares SHA256 of the driver, CAPI and IPC
+files with `Psvr2Toolkit.Releases` (0.2.1 and 1.0.0-experimental-1 to 4). Add the digests
+of a new release there when its pin changes.
+
 The Sony driver is preserved as `driver_playstation_vr2_orig.dll`. Existing originals
 are retained. Each operation backs up all affected files to a unique sibling
 `trilex-toolkit-backup-*` directory and verifies the backup hashes before changes.

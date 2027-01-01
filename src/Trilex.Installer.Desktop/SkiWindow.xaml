@@ -51,6 +51,7 @@
       <Button x:Name="InstallToolkit" Content="{Binding [SkiToolkit]}" Click="Toolkit_Click"/>
       <Button x:Name="Calibrate" Content="{Binding [SkiCalibrate]}" Click="Toolkit_Click"/>
      </WrapPanel>
+     <TextBlock x:Name="ToolkitStatus" FontSize="12" Foreground="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
     </StackPanel>
    </Border>
   </StackPanel>

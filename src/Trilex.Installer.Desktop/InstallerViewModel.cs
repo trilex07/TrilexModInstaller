@@ -398,21 +398,33 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         }
         finally { RefreshPsvr2Status(); }
     }
-    public void RefreshPsvr2Status()
+    private int psvr2Checks;
+    public async void RefreshPsvr2Status()
     {
+        var check=++psvr2Checks;
+        string status;
         try
         {
-            var sight=Psvr2Toolkit.Inspect(SteamRoots.Discover(), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-            var pl=ui=="pl";
-            Psvr2Status=sight.AppRoot is not null && sight.DriverInstalled && sight.LoaderPath is not null
-                ? (pl?"PSVR2 Toolkit: odnaleziony. Mody biorą loader z ":"PSVR2 Toolkit: found. Mods load ")+sight.LoaderPath
-                : sight.DriverInstalled
-                ? (pl?"PSVR2 Toolkit: sterownik włączony, loader dla modów nieodnaleziony. Wskaż go albo zainstaluj klientów.":"PSVR2 Toolkit: driver is active, the mod loader was not found. Locate it or install the clients.")
-                : sight.AppRoot is not null
-                ? (pl?"PSVR2 Toolkit: aplikacja PlayStation VR2 jest, sterownik Toolkit nie jest włączony.":"PSVR2 Toolkit: PlayStation VR2 App found, Toolkit driver is not active.")
-                : (pl?"PSVR2 Toolkit: nieodnaleziony. Wskaż folder PlayStation VR2 App albo zainstaluj sterownik.":"PSVR2 Toolkit: not found. Locate the PlayStation VR2 App folder or install the driver.");
+            var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var (sight,version)=await Task.Run(()=>(Psvr2Toolkit.Inspect(SteamRoots.Discover(),local),Psvr2Toolkit.ReadVersion(SteamRoots.Discover(),local)));
+            status=Psvr2Text(sight,version);
         }
-        catch(Exception e)when(e is IOException or InvalidDataException or UnauthorizedAccessException){Psvr2Status="PSVR2 Toolkit: "+e.Message;}
+        catch(Exception e){status="PSVR2 Toolkit: "+e.Message;}
+        if(check==psvr2Checks)Psvr2Status=status;
+    }
+    internal string Psvr2Text(ToolkitSight sight,ToolkitVersion version)
+    {
+        var pl=ui=="pl";
+        // The files decide: 0.2.1 has no separate CAPI file, and a Steam update can put Sony's driver back beside Toolkit leftovers.
+        var active=version.State==ToolkitState.Installed||sight.DriverInstalled&&version.State!=ToolkitState.NotInstalled;
+        return (active && sight.AppRoot is not null && sight.LoaderPath is not null
+            ? (pl?"PSVR2 Toolkit: odnaleziony. Mody biorą loader z ":"PSVR2 Toolkit: found. Mods load ")+sight.LoaderPath
+            : active
+            ? (pl?"PSVR2 Toolkit: sterownik włączony, loader dla modów nieodnaleziony. Wskaż go albo zainstaluj klientów.":"PSVR2 Toolkit: driver is active, the mod loader was not found. Locate it or install the clients.")
+            : sight.AppRoot is not null
+            ? (pl?"PSVR2 Toolkit: aplikacja PlayStation VR2 jest, sterownik Toolkit nie jest włączony.":"PSVR2 Toolkit: PlayStation VR2 App found, Toolkit driver is not active.")
+            : (pl?"PSVR2 Toolkit: nieodnaleziony. Wskaż folder PlayStation VR2 App albo zainstaluj sterownik.":"PSVR2 Toolkit: not found. Locate the PlayStation VR2 App folder or install the driver."))
+            +(active||version.State==ToolkitState.Error?(pl?"\nSterownik: ":"\nDriver: ")+L.Toolkit(version):"");
     }
     public async Task Detect(CancellationToken ct)
     {

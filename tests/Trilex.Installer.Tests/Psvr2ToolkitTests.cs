@@ -133,6 +133,80 @@ internal static class Psvr2ToolkitTests
             Check(new IniDocument(File.ReadAllText(ini)).Get("Haptics/ToolkitLoader") == loader);
             return Task.CompletedTask;
         });
+        (string App, string Bin, string Local, ToolkitRelease[] Known) Installed(string wrapper, string capi = "CAPI 4")
+        {
+            string Sha(string text) => Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+            var app = Fresh(); var local = Fresh(); var bin = Paths.Safe(app, Psvr2Toolkit.DriverBin); Directory.CreateDirectory(bin);
+            var pointer = Paths.Safe(local, Psvr2Toolkit.AppPointer); Directory.CreateDirectory(Path.GetDirectoryName(pointer)!); File.WriteAllText(pointer, app);
+            File.WriteAllText(Paths.Safe(bin, "driver_playstation_vr2.dll"), wrapper);
+            File.WriteAllText(Paths.Safe(bin, "driver_playstation_vr2_orig.dll"), "SONY");
+            File.WriteAllText(Paths.Safe(bin, "psvr2_toolkit_capi.dll"), capi);
+            File.WriteAllText(Paths.Safe(bin, "libcrossipc.dll"), "IPC");
+            return (app, bin, local, [new("1.0.0-experimental-4", Sha("DRIVER 4"), Sha("CAPI 4"), Sha("IGNITION"), Sha("IPC")), new("0.2.1", Sha("DRIVER 0.2.1"), null)]);
+        }
+        var mark = System.Text.Encoding.Unicode.GetBytes("driver_playstation_vr2_orig.dll");
+        await test("Toolkit version: app missing, Sony driver, experimental 4 and another known release", () =>
+        {
+            Check(Psvr2Toolkit.ReadVersion([Fresh()], Fresh()) == new ToolkitVersion(ToolkitState.AppMissing));
+            var f = Installed("DRIVER 4");
+            var found = Psvr2Toolkit.ReadVersion([], f.Local, f.Known);
+            Check(found == new ToolkitVersion(ToolkitState.Installed, "1.0.0-experimental-4") && found.Experimental && found.ExperimentalNumber == "4");
+            // Steam restored Sony's driver but left the other Toolkit files.
+            File.WriteAllText(Paths.Safe(f.Bin, "driver_playstation_vr2.dll"), "NEWER SONY");
+            Check(Psvr2Toolkit.ReadVersion([], f.Local, f.Known).State == ToolkitState.NotInstalled);
+            File.WriteAllText(Paths.Safe(f.Bin, "driver_playstation_vr2.dll"), "DRIVER 0.2.1");
+            File.Delete(Paths.Safe(f.Bin, "psvr2_toolkit_capi.dll")); File.Delete(Paths.Safe(f.Bin, "libcrossipc.dll"));
+            found = Psvr2Toolkit.ReadVersion([], f.Local, f.Known);
+            Check(found == new ToolkitVersion(ToolkitState.Installed, "0.2.1") && !found.Experimental && found.ExperimentalNumber is null);
+            return Task.CompletedTask;
+        });
+        await test("Toolkit version is read from a second Steam library", () =>
+        {
+            var steam = Fresh(); var library = Fresh(); var f = Installed("DRIVER 4");
+            Directory.CreateDirectory(Path.Combine(steam, "steamapps")); Directory.CreateDirectory(Path.Combine(library, "steamapps/common"));
+            File.WriteAllText(Path.Combine(steam, "steamapps/libraryfolders.vdf"), "\"libraryfolders\" { \"1\" { \"path\" \"" + library.Replace("\\", "\\\\") + "\" } }");
+            File.WriteAllText(Path.Combine(library, "steamapps/appmanifest_2580190.acf"), "\"AppState\" { \"appid\" \"2580190\" \"installdir\" \"PSVR2\" }");
+            Directory.Move(f.App, Path.Combine(library, "steamapps/common/PSVR2"));
+            Check(Psvr2Toolkit.ReadVersion([steam], Fresh(), f.Known).Version == "1.0.0-experimental-4");
+            return Task.CompletedTask;
+        });
+        await test("Toolkit version: unknown build, file version fallback, damaged and missing files", () =>
+        {
+            var unrecognised = new ToolkitVersion(ToolkitState.Unrecognised);
+            var f = Installed(""); var driver = Paths.Safe(f.Bin, "driver_playstation_vr2.dll");
+            File.WriteAllBytes(driver, [1, .. mark, 2]);
+            Check(Psvr2Toolkit.ReadVersion([], f.Local, f.Known) == unrecognised);
+            var versioned = typeof(Psvr2Toolkit).Assembly.Location;
+            File.WriteAllBytes(driver, [.. File.ReadAllBytes(versioned), .. mark]);
+            var found = Psvr2Toolkit.ReadVersion([], f.Local, f.Known);
+            Check(found.State == ToolkitState.Installed && System.Diagnostics.FileVersionInfo.GetVersionInfo(versioned).ProductVersion!.StartsWith(found.Version!));
+            var damaged = Installed("DRIVER 4", "DAMAGED CAPI");
+            Check(Psvr2Toolkit.ReadVersion([], damaged.Local, damaged.Known) == unrecognised);
+            foreach (var name in new[] { "psvr2_toolkit_capi.dll", "libcrossipc.dll", "driver_playstation_vr2_orig.dll" })
+            {
+                var missing = Installed("DRIVER 4"); File.Delete(Paths.Safe(missing.Bin, name));
+                Check(Psvr2Toolkit.ReadVersion([], missing.Local, missing.Known) == unrecognised);
+            }
+            return Task.CompletedTask;
+        });
+        await test("Toolkit version reports unreadable files without throwing and never blocks writers", () =>
+        {
+            var f = Installed("DRIVER 4"); var driver = Paths.Safe(f.Bin, "driver_playstation_vr2.dll");
+            using (new FileStream(driver, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Check(Psvr2Toolkit.ReadVersion([], f.Local, f.Known) == new ToolkitVersion(ToolkitState.Error));
+            using (new FileStream(driver, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+                Check(Psvr2Toolkit.ReadVersion([], f.Local, f.Known).State == ToolkitState.Installed);
+            static IEnumerable<string> Broken() { yield return Path.GetTempPath(); throw new System.Security.SecurityException(); }
+            Check(Psvr2Toolkit.ReadVersion(Broken(), f.Local, f.Known).State == ToolkitState.Error);
+            return Task.CompletedTask;
+        });
+        await test("Toolkit release table covers the bundled driver with unique digests", () =>
+        {
+            Check(Psvr2Toolkit.Releases.Count(x => x.Version == Psvr2Toolkit.Version) == 1);
+            Check(Psvr2Toolkit.Releases.Select(x => x.Driver).Distinct().Count() == Psvr2Toolkit.Releases.Length);
+            Check(Psvr2Toolkit.Releases.SelectMany(x => x.CrossIpc.Append(x.Driver).Append(x.Capi ?? x.Driver)).All(x => x.Length == 64 && x.All(Uri.IsHexDigit)));
+            return Task.CompletedTask;
+        });
         if (Environment.GetEnvironmentVariable("TRILEX_PSVR2_UPSTREAM_ROOT") is string upstream)
             await test("Toolkit real upstream ZIP digests, layout and copied driver install", () =>
             {
@@ -146,6 +220,9 @@ internal static class Psvr2ToolkitTests
                         var f = Fixture(); Psvr2Toolkit.InstallDriver(f.App, stage, () => { });
                         foreach (var file in Psvr2Toolkit.DriverFiles) Check(Paths.Hash(Paths.Safe(f.Bin, file)) == Paths.Hash(Paths.Safe(stage, file)));
                         Check(File.ReadAllText(Paths.Safe(f.Bin, "driver_playstation_vr2_orig.dll")) == "SONY ORIGINAL");
+                        var local = Fresh(); var pointer = Paths.Safe(local, Psvr2Toolkit.AppPointer); Directory.CreateDirectory(Path.GetDirectoryName(pointer)!);
+                        File.WriteAllText(pointer, f.App);
+                        Check(Psvr2Toolkit.ReadVersion([], local) == new ToolkitVersion(ToolkitState.Installed, Psvr2Toolkit.Version));
                     }
                     else if(name == "setup.zip") Check(File.Exists(Paths.Safe(stage, Psvr2Toolkit.CalibrationExe)) && File.Exists(Paths.Safe(stage, "UnityPlayer.dll")));
                     else Check(Directory.GetFiles(stage,"*.exe",SearchOption.AllDirectories).Length > 0);

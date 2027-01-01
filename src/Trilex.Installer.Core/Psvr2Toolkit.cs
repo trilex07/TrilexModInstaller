@@ -1,4 +1,8 @@
+using System.Diagnostics;
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Trilex.Installer.Core;
 
@@ -25,6 +29,21 @@ public static class Psvr2Toolkit
         "https://github.com/BnuuySolutions/PSVR2Toolkit/releases/download/v1.0.0-experimental-4/CAPIApps-Windows.zip",
         "79df77c32355946db0c5d02a4ca045998b912e746c3f60098b372bf2b41ed933", 1363067);
     public static readonly string[] DriverFiles = ["driver_playstation_vr2.dll", "libcrossipc.dll", "libusb-1.0.dll", "psvr2_toolkit_capi.dll"];
+    private const string SonyOriginal = "driver_playstation_vr2_orig.dll";
+    // Published driver files carry no version resource. libcrossipc differs between the Windows and Ignition archives.
+    // Releases before 0.2.1 are no longer downloadable, so they are reported as unrecognised.
+    public static readonly ToolkitRelease[] Releases =
+    [
+        new(Version, "0104d116476f46e753c5e15ca015e7f743a3e1d3e2a1fc6b768d9923c2e84ee6", "f557be06024202498096cd220a9cb445638e359aa7d32ebdb6252826d9d4c0e7",
+            "ed924c15b2ce9a15411820e20ce5722c1bca4ed420fd193a1d8ac0a2ed8b43d3", "e364f8e1f3ff9db40b7224968866c6384b411ddfdbcefdccc3e5d2e2d6f1dea3"),
+        new("1.0.0-experimental-3", "b456e89433ad8dbe02719e215409912bb26fb9bf062d8528bb29174ea3d24583", "25f1679f76b33f11c4f4a85c00b32c5d04815d9e7b349fa7718b700ca3882671",
+            "0ed1b00ccad8c777005187f1569d7d9268c3813e57bf757fc9c85751dc302f5e", "e364f8e1f3ff9db40b7224968866c6384b411ddfdbcefdccc3e5d2e2d6f1dea3"),
+        new("1.0.0-experimental-2", "fc97dfbf6dc10c2d0326755a7fe5f78b00af006e7785b4e7eae7fa165ea3a97f", "a1487f3bb83748a3a7747a4b807b593549cd6ecbc5efd4881e057e9f201adc53",
+            "5608f38dfb5f77ac38b306c6b0bb7ad1044907b23dc00a6c5732f1216609797e", "e364f8e1f3ff9db40b7224968866c6384b411ddfdbcefdccc3e5d2e2d6f1dea3"),
+        new("1.0.0-experimental-1", "35024778eb566e0a862dd787ee6346c6cbc03a75137c4c35a811a33697b19584", "b769bd385e1a162d4488298d3803845afda3a083dd87249d94120782f6b9cf3c",
+            "269673fabcc14241bbaa0b9d9082d6f162f859603b6bdc2ff26e632b705c8e7b", "582c7f401e3a96127285f8b10d5a1738c56dcd72af3823ac614e136180143f59"),
+        new("0.2.1", "019cd0fe20201ffe936e3d003425c75d76b1bdf5bd8bc1b684e3ecf8a9892018", null)
+    ];
 
     public static IEnumerable<string> Discover(IEnumerable<string> steamRoots)
     {
@@ -203,11 +222,68 @@ public static class Psvr2Toolkit
 
     public static ToolkitSight Inspect(IEnumerable<string> steamRoots, string localAppData)
     {
+        var apps = Apps(steamRoots, localAppData);
+        var loader = FindLoader(localAppData, apps);
+        return new ToolkitSight(apps.FirstOrDefault(), apps.Any(IsToolkitDriver), loader, apps.Count);
+    }
+
+    private static List<string> Apps(IEnumerable<string> steamRoots, string localAppData)
+    {
         var apps = Discover(steamRoots).ToList();
         var remembered = ReadPointer(Paths.Safe(localAppData, AppPointer));
         if (IsAppRoot(remembered) && !apps.Contains(remembered, StringComparer.OrdinalIgnoreCase)) apps.Insert(0, remembered!);
-        var loader = FindLoader(localAppData, apps);
-        return new ToolkitSight(apps.FirstOrDefault(), apps.Any(IsToolkitDriver), loader, apps.Count);
+        return apps;
+    }
+
+    // Read-only and informational: any failure is a state, never an exception. Reads a few MB, call it off the UI thread.
+    public static ToolkitVersion ReadVersion(IEnumerable<string> steamRoots, string localAppData, IReadOnlyList<ToolkitRelease>? releases = null)
+    {
+        try
+        {
+            var found = Apps(steamRoots, localAppData).Select(app => ReadVersion(app, releases ?? Releases)).ToList();
+            return found.FirstOrDefault(x => x.State != ToolkitState.NotInstalled) ?? found.FirstOrDefault() ?? new(ToolkitState.AppMissing);
+        }
+        catch (Exception) { return new(ToolkitState.Error); }
+    }
+
+    private static ToolkitVersion ReadVersion(string appRoot, IReadOnlyList<ToolkitRelease> releases)
+    {
+        var bin = Paths.Safe(appRoot, DriverBin);
+        var path = Paths.Safe(bin, DriverFiles[0]);
+        var driver = ReadShared(path);
+        var hash = Convert.ToHexString(SHA256.HashData(driver));
+        var release = releases.FirstOrDefault(x => Paths.Same(x.Driver, hash));
+        // Every Toolkit driver loads the renamed Sony driver. Without that name this is Sony's own file,
+        // e.g. put back by a Steam update that left the other Toolkit files behind.
+        if (release is null && driver.AsSpan().IndexOf(Encoding.Unicode.GetBytes(Path.GetFileNameWithoutExtension(SonyOriginal))) < 0)
+            return new(ToolkitState.NotInstalled);
+        if (!File.Exists(Paths.Safe(bin, SonyOriginal))) return new(ToolkitState.Unrecognised);
+        if (release is null) return FileVersion(path) is string version ? new(ToolkitState.Installed, version) : new(ToolkitState.Unrecognised);
+        bool Matches(string name, params string?[] expected)
+        {
+            var file = Paths.Safe(bin, name);
+            return File.Exists(file) && expected.Contains(Convert.ToHexString(SHA256.HashData(ReadShared(file))), StringComparer.OrdinalIgnoreCase);
+        }
+        return release.Capi is null || Matches("psvr2_toolkit_capi.dll", release.Capi) && Matches("libcrossipc.dll", release.CrossIpc)
+            ? new(ToolkitState.Installed, release.Version) : new(ToolkitState.Unrecognised);
+    }
+
+    private static string? FileVersion(string path)
+    {
+        var info = FileVersionInfo.GetVersionInfo(path);
+        foreach (var text in new[] { info.ProductVersion, info.FileVersion })
+            if (Regex.Match(text ?? "", @"^v?(\d+(\.\d+){1,3}(-[\w.-]+)?)(\+|$)") is { Success: true } match && match.Groups[1].Value.Trim('0', '.') != "")
+                return match.Groups[1].Value;
+        return null;
+    }
+
+    // Never stand in the way of SteamVR, Steam or a driver installation.
+    private static byte[] ReadShared(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var bytes = new byte[file.Length];
+        file.ReadExactly(bytes);
+        return bytes;
     }
 
     public static string? FindLoader(string localAppData, IEnumerable<string> appRoots)
@@ -325,4 +401,11 @@ public static class Psvr2Toolkit
     }
 }
 
+public sealed record ToolkitRelease(string Version, string Driver, string? Capi, params string[] CrossIpc);
+public enum ToolkitState { AppMissing, NotInstalled, Installed, Unrecognised, Error }
+public sealed record ToolkitVersion(ToolkitState State, string? Version = null)
+{
+    public bool Experimental => Version?.Contains("experimental", StringComparison.OrdinalIgnoreCase) == true;
+    public string? ExperimentalNumber => Version is null || Regex.Match(Version, @"-experimental-(\d+)$", RegexOptions.IgnoreCase) is not { Success: true } match ? null : match.Groups[1].Value;
+}
 public sealed record ToolkitSight(string? AppRoot, bool DriverInstalled, string? LoaderPath, int AppCount);

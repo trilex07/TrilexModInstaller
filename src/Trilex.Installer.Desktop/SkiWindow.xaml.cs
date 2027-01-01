@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Trilex.Installer.Core;
@@ -17,10 +18,17 @@ public partial class SkiWindow : Window
     private string parent = SkiJumpingTx.DefaultParent;
     private CancellationTokenSource? operation;
 
+    private readonly Func<ToolkitVersion> readToolkit;
+    private ToolkitVersion? toolkit;
+    private Task toolkitCheck = Task.CompletedTask;
+    private int toolkitChecks;
+
     private readonly Action<string> saveLanguage;
-    internal SkiWindow(string home, string language, bool offline, Action<string>? onLanguageChanged = null)
+    internal SkiWindow(string home, string language, bool offline, Action<string>? onLanguageChanged = null, Func<ToolkitVersion>? readToolkit = null)
     {
         InitializeComponent();
+        this.readToolkit = readToolkit ?? (() => Psvr2Toolkit.ReadVersion(SteamRoots.Discover(),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
         this.offline = offline;
         this.home = home;
         saveLanguage = onLanguageChanged ?? (value => InstallerLanguage.Save(home, value));
@@ -56,6 +64,7 @@ public partial class SkiWindow : Window
             { Status.Text = labels["SkiPromptsSaveError"]; }
         };
         SetLanguage(language);
+        Activated += (_, _) => { if (operation == null) toolkitCheck = RefreshToolkit(); };
         Closing += (_, e) =>
         {
             if (operation == null) return;
@@ -79,8 +88,25 @@ public partial class SkiWindow : Window
         { Status.Text = labels.Language == "pl" ? "Nie udało się zapisać języka." : "Could not save your language choice."; }
     }
 
+    private async Task RefreshToolkit()
+    {
+        ShowToolkit();
+        var check = ++toolkitChecks;
+        var found = await Task.Run(readToolkit);
+        if (check != toolkitChecks) return;
+        toolkit = found;
+        ShowToolkit();
+    }
+
+    private void ShowToolkit()
+    {
+        ToolkitStatus.Text = toolkit == null ? "" : "PS VR2 Toolkit: " + labels.Toolkit(toolkit);
+        ToolkitStatus.Foreground = toolkit?.Experimental == true ? new SolidColorBrush(Color.FromRgb(0xF9, 0xA9, 0x28)) : (Brush)FindResource("Muted");
+    }
+
     private void RefreshPanel()
     {
+        toolkitCheck = RefreshToolkit();
         Destination.Text = SkiJumpingTx.InstallPath(parent);
         bool installed = SkiJumpingTx.IsInstalled(parent);
         useLocalZip = SkiJumpingTx.LocalPackageAvailable;
@@ -278,7 +304,12 @@ public partial class SkiWindow : Window
         Directory.CreateDirectory(output);
         Environment.SetEnvironmentVariable("TRILEX_HOME", Path.GetFullPath(output));
         Psvr2ToolkitSetup.VerifySkiResources();
-        var panel = new SkiWindow(output, InstallerLanguage.Load(output), false);
+        // A synthetic PlayStation VR2 App folder; the real installation is never involved.
+        var fakeApp = Path.Combine(Path.GetFullPath(output), "toolkit-fixture");
+        var fakeBin = Path.Combine(fakeApp, Psvr2Toolkit.DriverBin);
+        var fakeLocal = Path.Combine(fakeApp, "local");
+        ToolkitVersion ReadFake() => Psvr2Toolkit.ReadVersion([], fakeLocal);
+        var panel = new SkiWindow(output, InstallerLanguage.Load(output), false, readToolkit: ReadFake);
         try
         {
             var initial = panel.labels.Language;
@@ -287,8 +318,10 @@ public partial class SkiWindow : Window
                 throw new InvalidDataException("Installer language switch failed.");
             panel.Language_Click(panel, new RoutedEventArgs());
             panel.parent = Path.GetFullPath(output);
-            void Render(string name, Window? window = null, int width = 710, int height = 590)
+            void Render(string name, Window? window = null, int width = 710, int height = 590, int dpi = 96)
             {
+                while (!panel.toolkitCheck.IsCompleted)
+                    panel.Dispatcher.Invoke(() => Thread.Sleep(1), System.Windows.Threading.DispatcherPriority.Background);
                 var root = (FrameworkElement)(window ?? panel).Content;
                 panel.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
                 root.Measure(new Size(width, height));
@@ -296,7 +329,7 @@ public partial class SkiWindow : Window
                 root.UpdateLayout();
                 if (panel.Cover.Source is not BitmapSource { PixelWidth: > 0 })
                     throw new InvalidDataException("Game artwork unavailable.");
-                var bitmap = new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+                var bitmap = new RenderTargetBitmap(width * dpi / 96, height * dpi / 96, dpi, dpi, PixelFormats.Pbgra32);
                 bitmap.Render(root);
                 var encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(bitmap));
@@ -342,7 +375,56 @@ public partial class SkiWindow : Window
                     panel.Install.Content?.ToString() != panel.labels[SkiJumpingTx.LocalPackageAvailable ? "SkiFromZip" : "Download"] || !panel.Install.IsEnabled ||
                     panel.Play.Visibility != Visibility.Collapsed) throw new InvalidDataException("Invalid install panel.");
             }
-            var offlinePanel = new SkiWindow(output, "pl", true);
+            void CheckToolkit(string name, string english, string polish)
+            {
+                foreach (var (language, expected) in new[] { ("en", english), ("pl", polish) })
+                {
+                    panel.SetLanguage(language);
+                    var scroll = (ScrollViewer)panel.Content;
+                    foreach (var (size, width, height, dpi) in new[] { ("", 710, 590, 96), ("-min", 474, 321, 96), ("-min-125", 474, 321, 120), ("-min-150", 474, 321, 144) })
+                    {
+                        if (size == "") scroll.ScrollToTop(); else scroll.ScrollToEnd();
+                        Render($"ski-toolkit-{name}-{language}{size}", null, width, height, dpi);
+                        var line = panel.ToolkitStatus;
+                        var place = line.TransformToAncestor(panel.Toolkit.Parent as Visual).TransformBounds(new Rect(line.RenderSize));
+                        if (line.Text != "PS VR2 Toolkit: " + expected || line.ActualHeight <= 0 || place.Top < panel.Toolkit.ActualHeight ||
+                            place.Right > ((FrameworkElement)panel.Toolkit.Parent).ActualWidth + 0.5 || scroll.ScrollableWidth > 0)
+                            throw new InvalidDataException($"Invalid PS VR2 Toolkit status ({name}, {language}{size}): {line.Text}");
+                    }
+                }
+            }
+            try
+            {
+                CheckToolkit("app-missing", "PlayStation VR2 App not found", "nie znaleziono aplikacji PlayStation VR2");
+                var pointer = Path.Combine(fakeLocal, Psvr2Toolkit.AppPointer);
+                Directory.CreateDirectory(Path.GetDirectoryName(pointer)!);
+                Directory.CreateDirectory(fakeBin);
+                File.WriteAllText(pointer, fakeApp);
+                var driver = Path.Combine(fakeBin, "driver_playstation_vr2.dll");
+                File.WriteAllText(driver, "SONY");
+                CheckToolkit("not-installed", "not installed", "niezainstalowany");
+                Psvr2ToolkitSetup.ExtractSkiDriver(fakeBin);
+                File.WriteAllText(Path.Combine(fakeBin, "driver_playstation_vr2_orig.dll"), "SONY");
+                CheckToolkit("experimental-4", "experimental version #4. It may cause compatibility problems.",
+                    "wersja eksperymentalna #4. Może powodować problemy ze zgodnością.");
+#if !SKI_ONLY
+                var main = new MainWindow();
+                try
+                {
+                    var model = (InstallerViewModel)main.DataContext;
+                    model.UiLanguage = "pl";
+                    var text = model.Psvr2Text(Psvr2Toolkit.Inspect([], fakeLocal), ReadFake());
+                    if (!text.StartsWith("PSVR2 Toolkit: ") || !text.EndsWith("\nSterownik: wersja eksperymentalna #4. Może powodować problemy ze zgodnością."))
+                        throw new InvalidDataException("Main installer Toolkit version missing: " + text);
+                }
+                finally { main.Close(); }
+#endif
+                File.Delete(Path.Combine(fakeBin, "psvr2_toolkit_capi.dll"));
+                CheckToolkit("unrecognised", "installed, but the version is unknown or files are missing", "zainstalowany, ale wersja jest nieznana lub brakuje plików");
+            }
+            finally { if (Directory.Exists(fakeApp)) Directory.Delete(fakeApp, true); }
+            ((ScrollViewer)panel.Content).ScrollToTop();
+            var offlinePanel = new SkiWindow(output, "pl", true, readToolkit: ReadFake);
             try
             {
                 offlinePanel.parent = panel.parent;

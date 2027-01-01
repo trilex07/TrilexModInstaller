@@ -41,10 +41,11 @@ X (Square)                              magazine out, use. Twice: whole reload.
                                         Held: heal
 Y (Triangle)                            dash, held: crouch unless reserved for Menu
 Right grip + B (R1 + Circle)            grenade, with every weapon
-Right grip + left trigger (R1 + L2)     gadget of your class
+Right grip + left trigger (R1 + L2)     gadget of your class, in any order
 Right grip + right stick down           gadget even when the trigger is busy
 Right grip + Y (R1 + Triangle)          flashlight
 Right grip + A (R1 + Cross)             fire mode
+Right grip + left stick pressed         sprint
 Right grip + Menu (R1 + Options)        missions
 Left or right grip in a menu            page before or after, with a short press
 The game shows the buttons of your own headset. Left-handed mode swaps the grips
@@ -61,11 +62,23 @@ Light      squeeze the grip of your free hand beside your head
 Mission    turn the palm of your left hand up to see the wave and the mission
 Left-handed mode, turning, height, comfort and picture are in the VR settings.
 
-SOLO HEALTH (OPTIONAL)
-VR settings > Body > Solo health gives you 100 to 300 percent of the normal
-health when you play solo. It starts at 100 percent, which is the game's own.
-The game can count solo results for your account while it is connected, also
-with more health.
+PLAYING SOLO (VR settings > Solo)
+Solo health     100 to 300 percent of the normal health. Starts at 100 percent,
+                which is the game's own
+AI team mates   none, one, two or three soldiers who fight beside you in every
+                wave and help you up. Starts at none
+Keep progress   class levels, parts and three upgrades for the gun in your hand:
+                damage, spread and bash. Starts at yes. Kills, waves and wins
+                give experience and parts. The mod keeps them on this PC only
+
+Know before you use them: team mates act on your own account. When one of them
+helps you up, Steam unlocks the achievement "Designated Revivor". Others may be
+possible, we have not tested that. Solo missions count in the game's own
+statistics, and so does the extra damage of levels and upgrades, also without
+team mates. "Keep progress: no" turns that extra damage off.
+
+Automatic reload (VR settings > Hands) reloads an empty gun by itself while you
+keep moving. It starts at no.
 
 THE START WINDOW CAN DO MORE
 Launch-KF3VR.ps1 -CheckOnly          checks the files and the headset only
@@ -82,9 +95,11 @@ Set 72 Hz or 90 Hz respectively in your headset software. These targets were
 tested in a simulator. Launch without -Clarity to use your usual profile.
 Clarity settings are kept in kf3vr_quest3_clarity.ini or kf3vr_psvr2_clarity.ini.
 
-PS VR2 EXTRAS
-Eye-tracked foveation and the resistance of the triggers need the PSVR2
-Toolkit. The game plays without it.
+EYE TRACKING AND PS VR2 EXTRAS
+Steam Frame, compatible Pimax headsets and Quest Pro give their eye tracking to
+the mod through OpenXR, when their software allows it for the PC.
+On PS VR2 eye-tracked foveation and the resistance of the triggers need the
+PSVR2 Toolkit. The game plays without it.
 
 YOUR FILES
 %LOCALAPPDATA%\KF3VR\kf3vr_quest3.ini and kf3vr_psvr2.ini   your VR settings
@@ -92,6 +107,7 @@ YOUR FILES
                                          kf3vr_buttons.ini there and change it.
                                          An unchanged copy from an older version
                                          is skipped, so that updates reach you
+%LOCALAPPDATA%\KF3VR\kf3vr_career.ini    your solo progress, with a copy .bak
 %LOCALAPPDATA%\KF3VR\Logs                logs of the last ten starts
 Updates, repairs and uninstalling leave them alone. Look through a log before
 you share it: it can contain folder names of your PC.
@@ -108,6 +124,7 @@ LIMITS OF THIS PREVIEW
 - With more solo health the hub can still show 100. In a mission it is right.
 - Whole missions with the trader and a boss are not confirmed in a headset yet.
 - PS VR2 has been tested in a simulator only.
+- AI team mates have been seen in waves 1 and 2 only, not with a boss.
 
 TACTSUIT (OPTIONAL)
 Connect the vest in bHaptics Player. Open VR Settings > Hands > bHaptics.

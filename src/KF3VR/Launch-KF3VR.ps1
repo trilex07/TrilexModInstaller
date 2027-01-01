@@ -26,8 +26,9 @@ $Bin = 'Nightfall\Binaries\Win64'
 $GameName = 'NightfallClient-Win64-Shipping'
 $GameSha256 = '223A7B63B3F25333A8E6E010EC94D14AE85D4B710C29F557E8AFCF579B9AD62A' # Steam build 27276566
 $ModFiles = @{ 'kf3vr.dll' = 'version.dll'; 'openxr_loader.dll' = 'openxr_loader.dll'; 'TrilexVest\bhaptics_library.dll' = 'bhaptics_library.dll' }
-# SHA-256 of the button layouts that earlier versions brought, without carriage returns: 0.3.0 to 0.3.3, then 0.3.4 and 0.3.5
-$FormerButtons = 'AFC583064007FEEF13027FA00D54BE4E63DB658CC0E75DEEFECCEE6F842A09E7', '6A10FA950B4B11A43181F73D8D768F739F48834336E1C87323C5D78478E4AE74'
+# SHA-256 of the button layouts that earlier versions brought, without carriage returns: 0.3.0 to 0.3.3, 0.3.4 and 0.3.5, 0.3.6 and 0.3.7
+$FormerButtons = 'AFC583064007FEEF13027FA00D54BE4E63DB658CC0E75DEEFECCEE6F842A09E7',
+    '6A10FA950B4B11A43181F73D8D768F739F48834336E1C87323C5D78478E4AE74', '184D1DECCD660E5DD12B6665D8543E38FFE5171E9FCE7F6AD645EA3C73BAFDF5'
 $Browsers = 'chrome', 'msedge', 'firefox', 'brave', 'opera'
 $HangSeconds = 40   # a start that works leaves the title page within 10
 $LeavingSeconds = 20 # Windows can hold a failed game for some seconds to write its report

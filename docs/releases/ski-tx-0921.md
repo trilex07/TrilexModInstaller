@@ -12,7 +12,8 @@ Here's what's changed since 0.9.0.
 • The first start now shows a loading screen while the shaders are prepared, instead of a black screen.
 • Real start bibs worn over the suit, with sharp numbers.
 • New builds for men and women, and new hair, faces and suit details.
-• Mars, Atlantis, the Arctic, the Himalayas, the Moon and other special hills look better.
+• The Volcano and the Arctic are remastered: new lava, rock, ice and sea. Mars, Atlantis, the Himalayas, the Moon and other special hills look better too.
+• Trees keep their detail much farther away and fade between levels of detail, so pop-in is far less visible.
 
 **Commentary**
 • Shorter, livelier Polish and Slovenian commentary that reacts to the jump. The other languages keep their older, shorter recordings.
@@ -25,6 +26,7 @@ Here's what's changed since 0.9.0.
 **VR**
 • Tour the venue before takeoff, inspect your kit up close and lift the trophy after a win.
 • See cold breath, snow and raindrops on your goggles.
+• Menus and result cards stay still in front of you. The card after the landing no longer shakes.
 
 **Known issues** — In VR, the TXTV studio screen shows the hill during the break instead of the replay. We tested VR in a headset simulator, not in a headset yet.
 

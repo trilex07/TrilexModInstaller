@@ -5,7 +5,7 @@ R=trilex07/TrilexModInstaller; W=/d/projekty/installer-ski-0921; P=/d/skoki-robo
 check(){ # tag, folder: every uploaded file has the local SHA-256
   gh release view "$1" -R $R --json assets -q '.assets[]|[.name,.digest]|@tsv' | tr -d '\r' | while IFS=$'\t' read -r n d; do
     [ "sha256:$(sha256sum "$2/$n" | cut -c1-64)" = "$d" ] || { echo "MISMATCH $n"; exit 1; }; done; echo "checked $1"; }
-LATEST=installer-1.1.36-kf3-20270101
+LATEST=crisol-vr-0.9.4
 [ "$(gh api repos/$R/branches/ski-tx-feed -q .commit.sha | tr -d '\r')" = 8a561a4e220502b58db879dce3714edce61d93a4 ] || { echo "Feed changed"; exit 1; }
 cd $W; [ -z "$(git status --porcelain -uno)" ] || { echo "Uncommitted changes"; exit 1; }
 git push origin claude/ski-tx-0921; C=$(git rev-parse HEAD)

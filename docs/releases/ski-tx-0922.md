@@ -55,7 +55,7 @@ Here's what's changed since 0.9.0.
 
 **Known issues** — In VR, the TXTV studio screen shows the hill during the break instead of the replay. We tested VR and eye tracking in a headset simulator, not in a headset yet.
 
-**How to update from 0.9.0:** back up your saves, start Ski Jumping TX.exe and accept the update (about 1 GB). Your Profile folder stays. The launcher calls this build 9.2.2, the menu shows 0.9.2.2.
+**How to update from 0.9.0:** back up your saves, start Ski Jumping TX.exe and accept the update (about 1.2 GB). Your Profile folder stays. The launcher calls this build 9.2.2, the menu shows 0.9.2.2.
 
 **New players:** [Ski Jumping TX Setup](https://github.com/trilex07/TrilexModInstaller/releases/latest/download/SkiJumpingTX-Setup.exe) downloads both archives. For manual installation, extract both ZIPs to the same parent folder and run Ski Jumping TX.exe.
 

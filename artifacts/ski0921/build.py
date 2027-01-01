@@ -1,7 +1,7 @@
-"""Builds and bundles both installers on top of the live release installer-1.1.36-kf3-20270101 (KF3 0.3.8, Darkness II 1.1.12), mirrored by pobierz.py. python -B build.py"""
+"""Builds and bundles both installers on top of the live release crisol-vr-0.9.4 (Crisol 0.9.4, KF3 0.3.8, Darkness II 1.1.12), mirrored by pobierz.py. python -B build.py"""
 import base64,hashlib,json,os,re,shutil,subprocess,sys,zipfile
 from pathlib import Path
-W=Path('D:/projekty/installer-ski-0921');A=W/'artifacts/ski0921';UP=Path('D:/projekty/installer-ski-0921/artifacts/latest-20270101-kf3')
+W=Path('D:/projekty/installer-ski-0921');A=W/'artifacts/ski0921';UP=Path('D:/projekty/installer-ski-0921/artifacts/latest-crisol-vr-0.9.4')
 P=Path('D:/skoki-robocze/wydanie-0922/Packages');V='9.2.2';IV='1.1.37'
 def sha(f):
     with open(f,'rb') as s:return hashlib.file_digest(s,'sha256').hexdigest()

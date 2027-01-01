@@ -34,7 +34,7 @@ public partial class SkiWindow : Window
         saveLanguage = onLanguageChanged ?? (value => InstallerLanguage.Save(home, value));
         preference = Path.Combine(home, "ski-jumping-tx-folder.txt");
         DataContext = labels;
-        Release.Text = "v0.9.2.1";
+        Release.Text = "v0.9.2.2";
         try
         {
             if (File.Exists(preference))

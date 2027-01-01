@@ -1,8 +1,8 @@
-"""Builds and bundles both installers on top of the live Pre-Sequel 0.1.11 release (with Darkness II 1.1.10 and Killing Floor 3 0.3.6). python -B build.py"""
+"""Builds and bundles both installers on top of the live release installer-1.1.36-kf3-20270101 (KF3 0.3.8, Darkness II 1.1.12), mirrored by pobierz.py. python -B build.py"""
 import base64,hashlib,json,os,re,shutil,subprocess,sys,zipfile
 from pathlib import Path
-W=Path('D:/projekty/installer-ski-0921');A=W/'artifacts/ski0921';UP=Path('D:/projekty/installer-ski-0921/artifacts/latest-0111')
-P=Path('D:/skijumping/Builds/TX-450/QA/V100/Wydanie0921/Packages');V='9.2.1';IV='1.1.37'
+W=Path('D:/projekty/installer-ski-0921');A=W/'artifacts/ski0921';UP=Path('D:/projekty/installer-ski-0921/artifacts/latest-20270101-kf3')
+P=Path('D:/skijumping/Builds/TX-450/QA/V100/Wydanie0922/Packages');V='9.2.2';IV='1.1.37'
 def sha(f):
     with open(f,'rb') as s:return hashlib.file_digest(s,'sha256').hexdigest()
 raw=lambda b:hashlib.sha256(b).hexdigest()
@@ -29,8 +29,8 @@ for pr,exe in(('src/Trilex.Installer.Desktop','TrilexModInstaller.exe'),('src/Tr
     cmd(n+'-smoke',out/exe,'--ski-smoke',A/(n+'-smoke'))
 # bundle: the live program archive with the new program, the live catalog and the Killing Floor package that catalog names
 O=A/'up';shutil.rmtree(O,ignore_errors=True);O.mkdir();main='TrilexModInstaller-win-x64.zip'
-cat=(UP/'catalog-c10.signed.json').read_bytes();kf=UP/'killingfloor3-vr-core-20261231.zip'
-new={'TrilexModInstaller.exe':(A/'Trilex.Installer.Desktop/TrilexModInstaller.exe').read_bytes(),'catalog.signed.json':cat,'packages/killingfloor3/vr-core.zip':kf.read_bytes()}
+cat=(UP/'catalog-c10.signed.json').read_bytes()
+new={'TrilexModInstaller.exe':(A/'Trilex.Installer.Desktop/TrilexModInstaller.exe').read_bytes(),'catalog.signed.json':cat}
 with zipfile.ZipFile(UP/main) as src,zipfile.ZipFile(O/main,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as dst:
     sums=''
     for n in src.namelist():
@@ -45,7 +45,7 @@ with zipfile.ZipFile(O/main) as z:
 print('catalog',doc['version'],[g['id'] for g in doc['games']])
 os.link(O/main,O/f'Trilex-Mod-Installer-{IV}-win-x64.zip');shutil.copy2(A/'Trilex.SkiJumping.Setup/SkiJumpingTX-Setup.exe',O)
 for f in UP.iterdir():
-    if f.name.startswith(('catalog','singularity','trepang','killingfloor','darkness2','presequel')):shutil.copy2(f,O/f.name)
+    if f.name.startswith('catalog') or '-vr-core' in f.name:shutil.copy2(f,O/f.name)
 # self-update manifest, still unsigned
 (A/'installer-update.json').write_bytes(json.dumps({'sha256':sha(O/main).upper(),'downloadUrl':f'https://github.com/trilex07/TrilexModInstaller/releases/download/installer-{IV}/{main}','schemaVersion':1,'downloadBytes':(O/main).stat().st_size,'version':IV},separators=(',',':')).encode()+b'\r\n')
 print('BUNDLE OK',[(f.name,f.stat().st_size) for f in O.iterdir()])

@@ -13,7 +13,7 @@ public sealed record SkiJumpingProgress(string Stage, long Completed, long Total
 
 public static class SkiJumpingTx
 {
-    public const string Version = "9.2.1";
+    public const string Version = "9.2.2";
     public const string ArchiveSha256 = "9905A15C58E5E664D0287C3DCD6C0DC3A756CDF03634B6E1EDF345695A855468";
     public const string LauncherSha256 = "4F51B3D7986879E913E64E9FE411630DF42E74E1D58CD09551F8528EFE4D2C7A";
     public const string BootstrapSha256 = "1E4760C7D9FBA4F14AA430B86CA5611FF7E5AA56FE3A574C6DC994366A0F7664";

@@ -1,6 +1,6 @@
 # Update button reads the mod list, and the check takes 1.5 s instead of 24 s
 
-Branch `claude/mod-list-check-0102`, on top of the public `installer-1.1.37-crisol-20270102` (4d01b3a). Not released. The version is still 1.1.37: the release that carries it raises it.
+Branch `claude/mod-list-check-0102`, on top of the public `installer-1.1.37-crisol-20270102` (4d01b3a). Released with installer 1.1.38.
 
 ## What was wrong in 1.1.37
 

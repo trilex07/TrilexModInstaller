@@ -4,7 +4,7 @@
 
 > **Read this before you play: this version can affect your account.**
 > - AI team mates play on your account and can unlock Steam achievements. They are off unless you turn them on.
-> - Solo missions count in the game's own statistics, also without team mates. The extra damage from your progress counts too. Choose **No progress** to turn that extra damage off.
+> - Your account still counts kills and achievements from solo missions, also without team mates. With "Like the game" or "Simple" progress you play them with stronger guns. Choose **No progress** to play with the normal guns.
 
 **Fixed**
 - **Ammo** — With AI team mates one shot could use up to nine rounds. Every shot takes one round again.
@@ -13,9 +13,10 @@
 - **Virtual Desktop** — The start window now finds Virtual Desktop when it is running. It asks you to close SteamVR only when your headset really answers through Virtual Desktop.
 
 **New: progress like the game's own**
-- At the first start you choose: progress like the game, the simple system of the mod, or none. You can change it later in **VR settings > Solo**.
+- At the first start you choose: progress like the game, the simple system of the mod, or none. You can also decide later, and change it at any time in **VR settings > Solo**.
 - "Like the game" means its materials, weapon parts, class levels and skills. You start from zero and earn them in solo missions.
-- The mod keeps this progress on your PC only. It never writes it to your game account or to the game's saves. You use it at your own risk.
+- The mod keeps this progress on your PC only. It never writes it to your game account or to the game's saves.
+- Your account still counts kills and achievements from these missions, now with stronger guns. You use this at your own risk.
 
 **Smoother**
 - AI team mates cost less time per frame.
@@ -23,7 +24,7 @@
 - Best settings for a steady frame rate: render scale 50%, reduced shadows, foveation "weak" or "medium". With "strong" only the middle quarter of the picture is sharp.
 
 **Clearer**
-- Button pictures match your controllers: Quest or PS VR2 Sense.
+- Button pictures match your controllers in the menus, the Armory and the mission: Quest or PS VR2 Sense.
 - The chat is gone from the headset, because the mod is solo only.
 
 **Good to know:** we tested this version in a simulator, not in a headset yet. Please tell us how it plays for you.

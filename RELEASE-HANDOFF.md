@@ -1,9 +1,7 @@
-# Ski Jumping TX 0.9.2.2 and installer 1.1.37
+# Installer 1.1.38 and Killing Floor 3 VR 0.4.0
 
-The owner tested the game and approved publishing it with both installers on 1 January 2027.
+Patryk approved both on 2 January 2027, to publish once the trials of the mod passed. Parent: `installer-1.1.37-crisol-20270102b` (Crisol VR 0.9.6).
 
-Order: the game release (`publish.sh game`), then both installers (`publish.sh installers`), then a remote installation test, then the update channel `ski-tx-feed`.
-
-`artifacts/ski0921/build.py` builds and bundles both installers on top of the live release that `pobierz.py` mirrors. `publish.sh` stops when the latest release or the update channel has moved. In that case mirror the new release, merge its tag, rebuild and sign again.
-
-The game archives, the update patch and the signed channel file are in `D:/skoki-robocze/wydanie-0922`.
+- New: the program (docs/handoffs/mod-list-check-20270102.md, Virtual Desktop detection in `src/KF3VR/Launch-KF3VR.ps1`) and Killing Floor 3 VR 0.4.0, mod commit 1f94c96, in catalog channel 10, version 1.1.258. `catalog/bootstrap.json` is that catalog.
+- Unchanged from the parent: `SkiJumpingTX-Setup.exe`, all other catalogs and packages.
+- A full build needs the two PSVR2 Toolkit archives in `artifacts/psvr2-upstream` and the private vest include in the build of the mod.

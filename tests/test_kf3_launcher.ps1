@@ -59,7 +59,7 @@ try {
     $quest = @{ code = 'ok'; system = 'Meta Quest 3' }; $sony = @{ code = 'ok'; system = 'SteamVR/OpenXR : playstation_vr2' }
     $none = @{ code = 'no_headset'; system = '' }
 
-    $script:running = 'steam', 'VirtualDesktop.Streamer', 'VirtualDesktop.Server'; $script:answers = @{ V = $quest }
+    $script:running = 'steam', 'VirtualDesktop.Streamer'; $script:answers = @{ V = $quest }
     $found = Find-Headset $paths 0
     Check ($found.Kind -eq 'quest3' -and $found.Via -eq 'Virtual Desktop' -and $found.Manifest -eq 'V' -and -not $asked.Contains('S')) 'Quest 3 through Virtual Desktop, SteamVR is not woken'
     $script:running = 'steam', 'vrserver', 'VirtualDesktop.Streamer'; $script:answers = @{ S = $sony; V = $quest }
@@ -75,21 +75,23 @@ try {
     $found = Find-Headset $paths 0
     Check ($found.Kind -eq 'quest3' -and $found.Via -eq 'SteamVR') 'Quest 3 through SteamVR'
 
-    $script:running = 'vrserver', 'VirtualDesktop.Server'; $script:answers = @{ S = $sony; V = $quest }
+    $script:running = 'vrserver', 'VirtualDesktop.Streamer'; $script:answers = @{ S = $sony; V = $quest }
     Check ((Find-Headset $paths 0).Kind -eq 'psvr2') 'PS VR2 worn while a Quest is connected'
     $script:answers = @{ S = $none; V = $quest }
     Check ((Find-Headset $paths 0).Via -eq 'Virtual Desktop') 'SteamVR without its headset does not hide the Quest'
+    $script:answers = @{ S = @{ code = 'ok'; system = 'SteamVR/OpenXR : oculus' }; V = $none }
+    Check ((Find-Headset $paths 0).Via -eq 'SteamVR' -and ($said -match 'Close SteamVR').Count -eq 0) 'idle Streamer never asks the player to close SteamVR'
     $script:answers = @{ S = @{ code = 'ok'; system = 'SteamVR/OpenXR : oculus' }; V = $quest }
-    $script:onSleep = { $script:running = , 'VirtualDesktop.Server' }
+    $script:onSleep = { $script:running = , 'VirtualDesktop.Streamer' }
     Check ((Find-Headset $paths 0).Via -eq 'Virtual Desktop' -and ($said -match 'Close SteamVR').Count -eq 1) 'the Quest changes to Virtual Desktop when SteamVR closes'
-    $script:running = 'vrserver', 'VirtualDesktop.Server'; $script:onSleep = { Set-Variable leave (Get-Date).AddSeconds(-1) -Scope 1 }
+    $script:running = 'vrserver', 'VirtualDesktop.Streamer'; $script:onSleep = { Set-Variable leave (Get-Date).AddSeconds(-1) -Scope 1 }
     Check ((Find-Headset $paths 0).Via -eq 'SteamVR') 'and uses SteamVR when that stays open'
 
     $script:onSleep = $null; $script:running = , 'steam'
     Check ((Refused { Find-Headset $paths 0 }) -match 'No headset found') 'nothing there is refused with a sentence'
-    $said.Clear(); $script:onSleep = { $script:running = , 'VirtualDesktop.Server' }; $script:answers = @{ V = $quest }
+    $said.Clear(); $script:onSleep = { $script:running = , 'VirtualDesktop.Streamer' }; $script:answers = @{ V = $quest }
     Check ((Find-Headset $paths 60).Kind -eq 'quest3' -and $said[0] -match 'No headset yet') 'a headset that connects later is found'
-    $script:onSleep = $null; $script:running = , 'VirtualDesktop.Server'; $script:answers = @{ V = @{ code = 'wrong_gpu' } }
+    $script:onSleep = $null; $script:running = , 'VirtualDesktop.Streamer'; $script:answers = @{ V = @{ code = 'wrong_gpu' } }
     Check ((Refused { Find-Headset $paths 60 }) -match 'another graphics card') 'waiting is no answer to the wrong graphics card'
     $script:answers = @{}
     Check ((Refused { Find-Headset $paths 0 }) -match 'No headset found') 'a probe without an answer'

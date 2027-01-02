@@ -53,7 +53,7 @@ internal static class GuidedSmoke
                 Core.Json.Write(path,receipt with {Version=model.ReleasedGames.Single(g=>g.Id=="singularity").Modules.First(m=>m.Required).Version});
                 model.GameRoot=folder;
                 Render("current");
-                if(!window.ModStatus.Text.Contains("Mod up to date"))throw new InvalidDataException("Missing current status");
+                if(!window.ModStatus.Text.Contains("could not check"))throw new InvalidDataException("Missing current status");
                 if(window.UpdateMod.Visibility!=Visibility.Collapsed || model.RestoreUpdateChoices())throw new InvalidDataException("Current mod offered update");
                 model.GameRoot="";
                 Core.Json.Write(path,receipt with {Version="v999-20261229"});

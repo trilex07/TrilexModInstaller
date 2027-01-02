@@ -12,25 +12,29 @@ public sealed partial class InstallerViewModel
     private Version? availableUpdate;
     public string InstallerVersionLabel => "v" + InstallerVersionText;
     public string UpdateStatus { get => updateStatus; private set { updateStatus = value; Changed(); } }
-    public string UpdateButtonLabel => L[availableUpdate is null ? "InstallerCheck" : "GuidedUpdate"];
+    public string UpdateButtonLabel => L[availableUpdate is null ? "UpdatesCheck" : "GuidedUpdate"];
     internal Version? AvailableUpdate => availableUpdate;
     internal bool UpdateApplied { get; private set; }
 
-    // Uses the release tag read together with the online catalog.
-    internal async Task CheckInstaller(CancellationToken ct)
+    // One check for both: the mod list and the release tag of the installer are read together.
+    internal async Task CheckForUpdates(CancellationToken ct, int seconds = 20)
     {
-        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
-        await catalogs.FetchReleaseAssetsAsync(timeout.Token);
+        UpdateStatus = L["UpdatesChecking"];
+        try { await RefreshGuidedLibrary(ct, seconds); }
+        finally { RefreshUpdateStatus(); }
     }
 
     internal void RefreshUpdateStatus()
     {
         var latest = CatalogService.ParseReleaseVersion(catalogs.LatestReleaseTag);
         availableUpdate = latest is not null && latest > InstallerVersion ? latest : null;
-        UpdateStatus = ui == "pl"
-            ? latest is null ? "Nie udało się sprawdzić aktualizacji" : availableUpdate is null ? "Wersja aktualna" : $"Dostępna wersja {availableUpdate.ToString(3)}"
-            : latest is null ? "Could not check for updates" : availableUpdate is null ? "Up to date" : $"Version {availableUpdate.ToString(3)} is available";
+        var mods = OutdatedMods();
+        UpdateStatus =
+            latest is null ? L["UpdatesUnknown"] :
+            availableUpdate is not null ? string.Format(L["UpdatesInstaller"], availableUpdate.ToString(3)) :
+            !modListRead ? L["UpdatesNoModList"] :
+            mods.Count == 0 ? L["UpdatesNone"] :
+            string.Format(L[mods.Count == 1 ? "UpdatesMod" : "UpdatesMods"], mods.Count == 1 ? mods[0] : mods.Count);
         installerUpdatePage = catalogs.LatestReleasePage;
         Changed(nameof(UpdateButtonLabel));
     }

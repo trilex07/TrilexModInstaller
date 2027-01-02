@@ -44,6 +44,14 @@ public partial class App : Application
             catch(Exception ex){File.WriteAllText(guidedOutput+".failure.txt",ex.ToString());Shutdown(1);}
             return;
         }
+        // The button for updates against a pretended release page: --updates-smoke <new folder> <older signed catalog> <newer signed catalog>.
+        if(e.Args is ["--updates-smoke",var updatesOutput,var olderCatalog,var newerCatalog])
+        {
+            ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            try{await UpdatesSmoke.Run(updatesOutput,olderCatalog,newerCatalog);Shutdown(0);}
+            catch(Exception ex){File.WriteAllText(updatesOutput+".failure.txt",ex.ToString());Shutdown(1);}
+            return;
+        }
         if(e.Args is ["--ski-smoke",var skiOutput])
         {
             ShutdownMode=ShutdownMode.OnExplicitShutdown;
@@ -69,7 +77,7 @@ public partial class App : Application
             try
             {
                 using var vm=new InstallerViewModel();
-                await vm.RefreshGuidedLibrary(default);vm.RefreshUpdateStatus();
+                await vm.CheckForUpdates(default);
                 var before=vm.InstallerVersionText+" | "+vm.UpdateStatus;
                 await vm.SelfUpdate(Environment.ProcessPath!,default);
                 File.WriteAllText(updateResult,before+" | applied="+vm.UpdateApplied);

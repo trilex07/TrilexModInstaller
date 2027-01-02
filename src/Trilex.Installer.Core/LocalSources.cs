@@ -14,7 +14,7 @@ public static class LocalSources
         if(file.SourceCodec=="ue3-bulk-lzo") {if(file.SourceOffset is not (>=0) || file.SourceBytes is not (>=24 and <=536870912))throw new InvalidDataException("Invalid bounded bulk source range");}
         else if(file.SourceOffset is not null || file.SourceBytes is not null)throw new InvalidDataException("Unexpected source range");
         if(file.SourcePath is not null && file.SystemSource is not null)throw new InvalidDataException("Ambiguous original source");
-        if(file.SourcePath is not null){Paths.Safe(root,file.SourcePath);Paths.AllowedTarget(file.SourcePath);}
+        if(file.SourcePath is not null){Paths.Inside(root,file.SourcePath);Paths.AllowedTarget(file.SourcePath);}
         if(file.SystemSource is not null && file.SystemSource!="windows-directinput8-x86")throw new InvalidDataException("Unknown system source");
         if(file.SourcePath is not null || file.SystemSource is not null)
         {

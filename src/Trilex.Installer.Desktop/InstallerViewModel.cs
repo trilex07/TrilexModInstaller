@@ -29,7 +29,7 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     public List<LanguageOption> Languages{get;}=[new("en","English"),new("pl","Polski")];
     public ObservableCollection<ModuleViewModel> Modules{get;}=[];
     public string Home{get;}
-    private readonly HttpClient http=CatalogService.CreateHttpClient();
+    private readonly HttpClient http;
     private readonly CatalogService catalogs;
     private readonly TransactionInstaller installer;
     private static IGameAdapter? AdapterFor(string id) => id switch {"singularity"=>new SingularityGameAdapter(),"darkness2"=>new Darkness2GameAdapter(),"wonderlands"=>new WonderlandsGameAdapter(),"rapture"=>new RaptureGameAdapter(),Borderlands3Runtime.GameId=>new Borderlands3GameAdapter(),PreSequelRuntime.GameId=>new PreSequelGameAdapter(),Trepang2Runtime.GameId=>new Trepang2GameAdapter(),MarthaRuntime.GameId=>new MarthaGameAdapter(),CrisolRuntime.GameId=>new CrisolGameAdapter(),Kf3Runtime.GameId=>new Kf3GameAdapter(),_=>null};
@@ -126,13 +126,14 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
     private void ChangedStartGame(){Changed(nameof(StartGameVisibility));Changed(nameof(CancelVisibility));}
     public Visibility ReviewVisibility=>showReview?Visibility.Visible:Visibility.Collapsed;
     public double Percent{get=>percent;private set{percent=value;Changed();}}
-    public InstallerViewModel(bool portable=false)
+    public InstallerViewModel(bool portable=false,HttpClient? http=null)
     {
+        this.http=http??CatalogService.CreateHttpClient();
         Home=Environment.GetEnvironmentVariable("TRILEX_HOME")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Trilex","ModInstaller");
         Directory.CreateDirectory(Home);
         var assembly=Assembly.GetExecutingAssembly();
         string Resource(string suffix){using var stream=assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(x=>x.EndsWith(suffix,StringComparison.Ordinal)))!;using var reader=new StreamReader(stream);return reader.ReadToEnd();}
-        catalogs=new(http,Resource("trusted-publisher.pem"));
+        catalogs=new(this.http,Resource("trusted-publisher.pem"));
         // Authenticated expired metadata may populate recovery UI; Review/Execute still refuse installation.
         catalog=catalogs.Verify(System.Text.Encoding.UTF8.GetBytes(Resource("bootstrap.json")),DateTimeOffset.MinValue);
         catalogEnvelope=catalogs.LastVerifiedEnvelope!;
@@ -235,12 +236,17 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         var receipt=SafeReceipt(root);
         return receipt?.GameId==gameId && OffersUpdate(receipt.Version,CatalogGameVersion(Game)) ? receipt : null;
     }
+    // False until the online mod list was read, and again when the last try failed: only then can a mod be called up to date.
+    private bool modListRead;
+    private List<string> OutdatedMods()=>installer.Receipts()
+        .SelectMany(r=>catalog.Games.Where(g=>g.Id==r.GameId&&OffersUpdate(r.Version,CatalogGameVersion(g))))
+        .Select(g=>g.Name).Distinct().ToList();
     public Visibility ModUpdateVisibility=>UpdateReceipt() is null?Visibility.Collapsed:Visibility.Visible;
     public string ModVersionStatus {
         get {
             if(manualExport||portableKit||!catalog.Games.Any(g=>g.Id==gameId)||SafeReceipt(root) is not {} receipt||receipt.GameId!=gameId||UpdateReceipt()!=null)return "";
             if(needsRepair)return ui=="pl"?"Wymagana naprawa":"Repair required";
-            return (ui=="pl"?"Mod aktualny · ":"Mod up to date · ")+V(receipt.Version);
+            return string.Format(L[modListRead?"ModCurrent":"ModUnchecked"],V(receipt.Version));
         }
     }
     public string ModUpdateLabel=>catalog.Games.Any(g=>g.Id==gameId)?L["UpdateMod"]+" "+V(CatalogGameVersion(Game)):"";
@@ -269,14 +275,16 @@ public sealed partial class InstallerViewModel : INotifyPropertyChanged, IDispos
         catalog=latest;catalogEnvelope=catalogs.LastVerifiedEnvelope!;
         Paths.AtomicBytes(Path.Combine(Home,"catalog.signed.json"),catalogs.LastVerifiedEnvelope!);
     }
-    internal async Task RefreshGuidedLibrary(CancellationToken ct)
+    internal async Task RefreshGuidedLibrary(CancellationToken ct,int seconds=20)
     {
+        modListRead=false;
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
         // Several 1 MB catalogs: a 3 s limit was not enough, and the library then kept the shipped one.
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
         try
         {
             await RefreshLatestCatalog(timeout.Token);
+            modListRead=true;
             if(!catalog.Games.Any(g=>g.Id==gameId))gameId=catalog.Games.First().Id;
             RefreshModules();
         }

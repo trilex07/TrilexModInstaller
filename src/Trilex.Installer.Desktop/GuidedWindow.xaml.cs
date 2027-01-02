@@ -14,11 +14,11 @@ public partial class GuidedWindow : Window
     private Page page;
     private readonly InstallerViewModel vm;
     private readonly ManualKit? kit;
-    internal GuidedWindow(ManualKit? kit = null)
+    internal GuidedWindow(ManualKit? kit = null, System.Net.Http.HttpClient? http = null)
     {
         InitializeComponent();
         this.kit = kit;
-        vm = new InstallerViewModel(kit != null);
+        vm = new InstallerViewModel(kit != null, http);
         DataContext = vm;
         vm.PropertyChanged += (_, change) =>
         {
@@ -39,23 +39,30 @@ public partial class GuidedWindow : Window
         {
             PopulateLibrary();
             Navigate(Page.Games);
-            Loaded += async (_,_) => {await vm.Run(vm.RefreshGuidedLibrary);vm.RefreshUpdateStatus();PopulateLibrary();};
+            Loaded += async (_,_) => await CheckForUpdates(20);
         }
         // A manual kit is tied to the files beside it, so it is not updated in place.
         if (kit != null) UpdateArea.Visibility = Visibility.Collapsed;
         Closing += (_,e) => { if(vm.Busy){vm.Cancel();e.Cancel=true;} else vm.Dispose(); };
     }
 
+    // Reads the online mod list and the installer version, then shows both on the page that is open.
+    private async Task CheckForUpdates(int seconds)
+    {
+        var game=vm.GameId;
+        await vm.Run(ct=>vm.CheckForUpdates(ct,seconds));
+        PopulateLibrary();
+        if(vm.GameId!=game&&page!=Page.Games)Navigate(Page.Games); // The game has left the list.
+        else RefreshPageText();
+    }
+
     private async void Update_Click(object sender,RoutedEventArgs e)
     {
         var executable=Environment.ProcessPath;
         if(executable==null||vm.Busy)return;
-        if(vm.AvailableUpdate==null)
-        {
-            await vm.Run(vm.CheckInstaller);
-            vm.RefreshUpdateStatus();
-            if(vm.AvailableUpdate==null)return;
-        }
+        // Somebody who waits for the answer may have a slow connection, so longer than at the start.
+        await CheckForUpdates(60);
+        if(vm.AvailableUpdate==null)return;
         if(MessageBox.Show(this,string.Format(vm.L["GuidedUpdatePrompt"], vm.AvailableUpdate.ToString(3)),
             "Trilex Mod Installer",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         Feedback.Visibility=Visibility.Visible;
@@ -173,6 +180,7 @@ public partial class GuidedWindow : Window
         if(basic)vm.SelectPackage(false);
         Feedback.Visibility=Visibility.Visible;
         await vm.Run(async ct=>{await vm.Review(ct);await vm.Execute(ct,vm.NeedsRepair);await vm.AfterInstall(ct);});
+        vm.RefreshUpdateStatus();
     }
     private async void MarthaLaunch_Click(object sender,RoutedEventArgs e)
     {
@@ -211,8 +219,7 @@ public partial class GuidedWindow : Window
         var advanced=new MainWindow(vm.GameId){Owner=this};
         advanced.ShowDialog();
         vm.UiLanguage = InstallerLanguage.Load(vm.Home);
-        await vm.Run(vm.RefreshGuidedLibrary);
-        PopulateLibrary();
+        await CheckForUpdates(20);
         Navigate(Page.Games);
     }
 }

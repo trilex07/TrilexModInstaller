@@ -143,7 +143,7 @@ public static class PlanBuilder
             if(m.DownloadBytes<0 || m.DownloadBytes >= 2L*1024*1024*1024 || m.ExpandedBytes<0 || m.ExpandedBytes>16L*1024*1024*1024)throw new InvalidDataException("Invalid package size");
             foreach(var f in m.Files)
             {
-                Paths.Safe(Path.GetTempPath(),f.Path);Paths.AllowedTarget(f.Path);
+                Paths.Inside(Path.GetTempPath(),f.Path);Paths.AllowedTarget(f.Path);
                 LocalSources.Validate(f,Path.GetTempPath());
                 var target=f.Path.Replace('\\','/');
                 if(VestRuntime.Target(target))continue;

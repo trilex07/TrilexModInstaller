@@ -325,6 +325,29 @@ await Test("Explicit signed publisher review preserves unverified rights and ref
     foreach(var review in new[]{new PublisherReview("unknown","evidence","notice"),new("fan-mod-publisher-approved","","notice"),new("fan-mod-publisher-approved","evidence","")})
         await Reject(()=>Sync(()=>PlanBuilder.ValidateManifest(f.Game(m with{PublisherReview=review}))));
 });
+await Test("links: refused in a game folder at any depth, not looked for while a catalog is read",()=>
+{
+    var f=Fixture();
+    var real=Directory.CreateDirectory(Path.Combine(f.Root,"real","Binaries","deep")).FullName;
+    var link=Path.Combine(f.Root,"linked");
+    using(var make=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe","/d /c mklink /J \""+link+"\" \""+Path.Combine(f.Root,"real")+"\""){CreateNoWindow=true,RedirectStandardOutput=true})!)make.WaitForExit();
+    bool Refused(Func<string> path){try{path();return false;}catch(IOException){return true;}}
+    try
+    {
+        Assert(Directory.Exists(Path.Combine(link,"Binaries","deep")));
+        Assert(Refused(()=>Paths.Safe(f.Root,"linked/Binaries/deep/mod.dll"))&&Refused(()=>Paths.Safe(f.Root,"linked"))&&Refused(()=>Paths.Safe(Path.Combine(link,"Binaries"),"deep/mod.dll")));
+        Assert(Paths.Safe(f.Root,"real/Binaries/deep/mod.dll")==Path.Combine(real,"mod.dll"));
+        Assert(Paths.Inside(f.Root,"linked/Binaries/deep/mod.dll")==Path.Combine(link,"Binaries","deep","mod.dll"));
+        foreach(var bad in new[]{"../x","a/../../x","C:/x","/x","a//b","NUL","a/COM1.txt","a./b",""})
+            foreach(var rule in new Func<string,string,string>[]{Paths.Safe,Paths.Inside})
+            {
+                bool thrown=false;try{rule(f.Root,bad);}catch(InvalidDataException){thrown=true;}
+                Assert(thrown);
+            }
+    }
+    finally{Directory.Delete(link);}
+    return Task.CompletedTask;
+});
 await Test("unsafe paths and Windows device names",async()=>
 {
     foreach(var p in new[]{"../outside","/absolute","C:/absolute","Binaries/a.dll:stream","Binaries/CON.dll","Binaries/a./x","Binaries//x","Binaries/../x"})await Reject(()=>Sync(()=>Paths.Safe(testRoot,p)));
@@ -1240,6 +1263,24 @@ await Test("Martha VR: channel 5, Steam identity, private loader, profile preser
     f.Installer.Uninstall(root,default);
     Assert(paths.All(p=>!File.Exists(Paths.Safe(root,p)))&&File.Exists(exe));
     Assert(File.ReadAllText(profile).Contains("Keep=1"));
+});
+await Test("Installed mods are listed for the update check: no deleted game, no damaged receipt",()=>
+{
+    var f=Fixture();
+    var state=Path.Combine(f.Root,"receipts");
+    var installer=new TransactionInstaller(state,new FakeGuard());
+    Assert(installer.Receipts().Count==0);
+    foreach(var game in new[]{"crisol","martha","killingfloor3"})
+    {
+        var root=Directory.CreateDirectory(Path.Combine(f.Root,"games",game)).FullName;
+        var folder=Directory.CreateDirectory(installer.StateDirectory(root)).FullName;
+        Json.Write(Path.Combine(folder,"installed.json"),new InstallReceipt("trilex-install-v1",root,game,"1.0.0",new("en","en","en",[]),[],"fixture"));
+        if(game=="martha")Directory.Delete(root);
+        if(game=="killingfloor3")File.WriteAllText(Path.Combine(folder,"installed.json"),"{");
+    }
+    Directory.CreateDirectory(Path.Combine(state,"empty"));
+    Assert(installer.Receipts().Single().GameId=="crisol");
+    return Task.CompletedTask;
 });
 await Test("Player settings of every managed INI survive updates and repairs",async()=>
 {

@@ -7,7 +7,15 @@ public static class Paths
     public static string Hash(string path) { using var file = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(file)); }
     public static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     public static string? HashOrNull(string path) => File.Exists(path) ? Hash(path) : null;
+    // Safe and, on the disk, no link on the way. For everything that reads or writes a file.
     public static string Safe(string root, string relative)
+    {
+        var full = Inside(root, relative);
+        AssertNoLinks(full);
+        return full;
+    }
+    // The rules for the text of a path alone. Enough for a catalog, which names hundreds of files of games that may not be there.
+    public static string Inside(string root, string relative)
     {
         if (string.IsNullOrWhiteSpace(relative) || relative.Contains(':') || relative.StartsWith('/') || relative.StartsWith('\\') || Path.IsPathRooted(relative)) throw new InvalidDataException("Unsafe relative path");
         var parts = relative.Replace('\\','/').Split('/');
@@ -18,9 +26,6 @@ public static class Paths
         var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var full = Path.GetFullPath(Path.Combine(fullRoot, Path.Combine(parts)));
         if (!full.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Path escapes root");
-        AssertNoLinks(fullRoot);
-        var walk = fullRoot;
-        foreach (var part in parts) { walk = Path.Combine(walk, part); AssertNoLinks(walk); }
         return full;
     }
     public static void AssertNoLinks(string path)

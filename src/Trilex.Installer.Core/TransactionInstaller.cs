@@ -9,6 +9,16 @@ public sealed class TransactionInstaller(string stateRoot, IProcessGuard process
     public string StateDirectory(string root)=>Paths.Safe(stateRoot,Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(root).ToUpperInvariant()))));
     private static string ReceiptPath(string state)=>Path.Combine(state,"installed.json");
     public InstallReceipt? Receipt(string root) { var path=ReceiptPath(StateDirectory(root));return File.Exists(path)?Json.Read<InstallReceipt>(path):null; }
+    /// <summary>What this installer has put into game folders that are still there. Unreadable receipts are left out.</summary>
+    public List<InstallReceipt> Receipts()
+    {
+        var found=new List<InstallReceipt>();
+        if(!Directory.Exists(stateRoot))return found;
+        foreach(var state in Directory.EnumerateDirectories(stateRoot))
+            try{if(File.Exists(ReceiptPath(state))&&Json.Read<InstallReceipt>(ReceiptPath(state)) is {} receipt&&Directory.Exists(receipt.Root))found.Add(receipt);}
+            catch(Exception e)when(e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException){}
+        return found;
+    }
     private FileStream Lock(string state)
     {
         Paths.AssertNoLinks(state);Directory.CreateDirectory(state);return new FileStream(Path.Combine(state,"transaction.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);

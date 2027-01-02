@@ -61,21 +61,29 @@ Knife      right grip at the left side of your chest. Swing to hit
 Light      squeeze the grip of your free hand beside your head
 Mission    turn the palm of your left hand up to see the wave and the mission
 Left-handed mode, turning, height, comfort and picture are in the VR settings.
+The page Image there shows the frames per second and says what to turn down when
+the game is too slow for your headset.
+The chat of the game is hidden in the headset, because the mod is solo only.
 
 PLAYING SOLO (VR settings > Solo)
 Solo health     100 to 300 percent of the normal health. Starts at 100 percent,
                 which is the game's own
 AI team mates   none, one, two or three soldiers who fight beside you in every
                 wave and help you up. Starts at none
-Keep progress   class levels, parts and three upgrades for the gun in your hand:
-                damage, spread and bash. Starts at yes. Kills, waves and wins
-                give experience and parts. The mod keeps them on this PC only
+Solo progress   The mod asks once, in the main menu. You can change it here.
+                The mod keeps each kind apart, on this PC only. It never writes
+                to your game account or to the saves of the game.
+  Like the game materials, weapon parts, class levels and skills by the rules
+                of the game. You start from zero and earn them in missions
+  Simple        levels and parts of the mod. They improve the damage, spread
+                and bash of the gun in your hand
+  No progress   nothing is counted and no gun is changed
 
 Know before you use them: team mates act on your own account. When one of them
 helps you up, Steam unlocks the achievement "Designated Revivor". Others may be
 possible, we have not tested that. Solo missions count in the game's own
-statistics, and so does the extra damage of levels and upgrades, also without
-team mates. "Keep progress: no" turns that extra damage off.
+statistics, and so does the extra damage of levels, parts and upgrades, also
+without team mates. "No progress" turns that extra damage off.
 
 Automatic reload (VR settings > Hands) reloads an empty gun by itself while you
 keep moving. It starts at no.
@@ -107,7 +115,8 @@ YOUR FILES
                                          kf3vr_buttons.ini there and change it.
                                          An unchanged copy from an older version
                                          is skipped, so that updates reach you
-%LOCALAPPDATA%\KF3VR\kf3vr_career.ini    your solo progress, with a copy .bak
+%LOCALAPPDATA%\KF3VR\kf3vr_solo.ini      your progress "Like the game", copy: .bak
+%LOCALAPPDATA%\KF3VR\kf3vr_career.ini    your progress "Simple", copy: .bak
 %LOCALAPPDATA%\KF3VR\Logs                logs of the last ten starts
 Updates, repairs and uninstalling leave them alone. Look through a log before
 you share it: it can contain folder names of your PC.
@@ -123,7 +132,7 @@ LIMITS OF THIS PREVIEW
   does not start the game. Wait for a new version of the mod then.
 - With more solo health the hub can still show 100. In a mission it is right.
 - Whole missions with the trader and a boss are not confirmed in a headset yet.
-- PS VR2 has been tested in a simulator only.
+- This version has been tested in a simulator only, not in a headset yet.
 - AI team mates have been seen in waves 1 and 2 only, not with a boss.
 
 TACTSUIT (OPTIONAL)

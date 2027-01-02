@@ -193,14 +193,14 @@ function New-Found($Info, [string]$Via, [string]$Manifest, [string]$Settings) {
     return @{ Name = $name; Kind = (Get-HeadsetKind $name); Via = $Via; Manifest = $Manifest; Info = $Info }
 }
 
-<# SteamVR runs: it has the headset, so it is asked first. Virtual Desktop's server runs only while a headset is connected.
+<# SteamVR runs: it has the headset, so it is asked first. The Streamer also runs without a headset. Confirm with a probe.
 Both at once with a Quest: Virtual Desktop's own runtime is the shorter way to the headset, but SteamVR has to leave first. #>
 function Find-Headset([hashtable]$Paths, [int]$Seconds) {
     $end = (Get-Date).AddSeconds($Seconds); $leave = $null; $told = $false
     while ($true) {
         $names = Get-ProcessNames
         $steam = $Paths.SteamVR -and $names -contains 'vrserver'
-        $desktop = $Paths.VirtualDesktop -and $names -contains 'VirtualDesktop.Server'
+        $desktop = $Paths.VirtualDesktop -and $names -contains 'VirtualDesktop.Streamer'
         $last = $null
         if ($steam) {
             $last = Invoke-Probe $Paths.SteamVR
@@ -208,6 +208,8 @@ function Find-Headset([hashtable]$Paths, [int]$Seconds) {
                 $found = New-Found $last 'SteamVR' $Paths.SteamVR $Paths.SteamVrSettings
                 if (-not $desktop -or $found.Kind -eq 'psvr2') { return $found }
                 if (-not $leave) {
+                    $direct = Invoke-Probe $Paths.VirtualDesktop
+                    if (-not $direct -or $direct.code -ne 'ok') { return $found }
                     $leave = (Get-Date).AddSeconds(20)
                     Say 'Your headset is connected through Virtual Desktop, and SteamVR is open too. Close SteamVR within 20 s to play directly through Virtual Desktop, which is faster. Otherwise the game uses SteamVR.'
                 }
